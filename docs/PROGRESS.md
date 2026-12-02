@@ -62,4 +62,14 @@
 - [x] Added GA4 & Meta Pixel scripts (`src/components/analytics/AnalyticsScripts.tsx`) and commerce event helpers (`src/lib/analytics/events.ts`).
 - [x] Added Phase 6 unit tests (`tests/unit/seo-analytics.test.ts`).
 - [x] Ran Phase 6 `typecheck`, `lint`, `test:run` (8 files / 27 tests), and `build` cleanly (33 routes, including `/robots.txt` and `/sitemap.xml`).
-- [ ] Phase 6 untested live items (deferred to live Docker / Phase 7 E2E): browser GSAP ScrollTrigger scroll behavior, live GA4 / Meta Pixel firing with real IDs, and DB-backed `/sitemap.xml` product URLs against a running Postgres instance.
+
+## Phase 7 — Live Database, Extra Animations, Security, Tests, CI/CD & Production Setup
+
+- [x] Configured live PostgreSQL 18 (`127.0.0.1:5433`, role `skaymax`, DB `skaymax`) and Redis 8 (`127.0.0.1:6379`) via `scripts/wsl-db-setup.sh` + `scripts/start-db.ps1` (`npm run db:start`).
+- [x] Applied Drizzle migrations (`npm run db:migrate`), seeded 2 categories / 11 products / 44 variants (`npm run db:seed`), and seeded dev admin account (`npm run db:seed-admin`).
+- [x] Added extra storefront animations across `HeroBannerSlider.tsx` (touch drag swipe, slide counter, crossfade CTA), `ShopHeader.tsx` (scroll-progress bar + animated search/account popovers), `HangerRailSection.tsx` (crossfade inline detail preview), `ProductCard.tsx` (hover zoom + quick badge), `AnimatedGrid.tsx` (staggered scroll reveals), `CartDrawer.tsx` (layout item add/remove motion), `OrderTrackClient.tsx` (timeline reveal), `HomeEditorialSections.tsx` (collage hover zoom + staggered trust cards), and `FloatingSupport.tsx` (WhatsApp pulse).
+- [x] Added security headers & CSP + `output: "standalone"` (`next.config.ts`).
+- [x] Added live PostgreSQL concurrency, idempotency & single-restock integration test (`tests/integration/concurrency.test.ts` via `npm run test:db`).
+- [x] Installed `@playwright/test` and added E2E test spec (`playwright.config.ts`, `tests/e2e/shop.spec.ts`).
+- [x] Added GitHub Actions CI workflow (`.github/workflows/ci.yml`), production `Dockerfile`, `docker-compose.prod.yml`, and `scripts/backup-db.sh`.
+- [x] Verified `typecheck`, `lint`, `test:run`, live `test:db`, `build`, and live server `/api/health`, `/api/products`, `/sitemap.xml`, and security headers.

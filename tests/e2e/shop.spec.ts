@@ -18,7 +18,7 @@ test.describe("SkayMax Storefront & Order Flow", () => {
   });
 
   test("product detail -> add to cart -> guest COD checkout -> track order", async ({ page }) => {
-    await page.goto("/products/sada-kalo-karchupi");
+    await page.goto("/products/black-silver-grey-panjabi");
     await page.getByRole("button", { name: /কার্টে যোগ করুন/ }).click();
     await expect(page.getByRole("status")).toContainText("কার্টে যোগ হয়েছে");
 
