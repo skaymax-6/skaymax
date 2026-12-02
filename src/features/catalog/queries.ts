@@ -1,0 +1,327 @@
+import { asc, desc, eq } from "drizzle-orm";
+import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
+import { categories, db, productImages, products, variants } from "@/server/db";
+import { getRedis, REDIS_KEYS, REDIS_TTL_SECONDS } from "@/server/redis";
+import type { CatalogProductDto, CatalogVariantDto } from "./types";
+
+export interface CatalogFilterOptions {
+  category?: string;
+  size?: ProductSize;
+  color?: string;
+  q?: string;
+  sort?: "default" | "price_asc" | "price_desc";
+  page?: number;
+  limit?: number;
+}
+
+interface CachedProductMeta {
+  id: string;
+  referenceKey: string | null;
+  slug: string;
+  categorySlug: string;
+  categoryNameBn: string;
+  nameBn: string;
+  descriptionBn: string | null;
+  colorTags: string[];
+  searchKeywords: string;
+  cardImageUrl: string;
+  fullImageUrl: string;
+}
+
+const SIZE_ORDER = new Map<string, number>(PRODUCT_SIZES.map((s, idx) => [s, idx]));
+
+function sortVariants(list: CatalogVariantDto[]): CatalogVariantDto[] {
+  return [...list].sort((a, b) => (SIZE_ORDER.get(a.size) ?? 99) - (SIZE_ORDER.get(b.size) ?? 99));
+}
+
+export function matchesProductFilters(
+  product: CatalogProductDto & { searchKeywords?: string },
+  filters: Pick<CatalogFilterOptions, "category" | "size" | "color" | "q">
+): boolean {
+  if (filters.category && filters.category !== "all" && product.categorySlug !== filters.category) {
+    return false;
+  }
+
+  if (filters.color && filters.color !== "সব") {
+    const colorLower = filters.color.toLowerCase();
+    const hasTag = product.colorTags.some((tag) => tag.toLowerCase() === colorLower);
+    if (!hasTag) return false;
+  }
+
+  if (filters.size) {
+    const variant = product.variants.find((v) => v.size === filters.size);
+    if (!variant || variant.stock <= 0) return false;
+  }
+
+  if (filters.q && filters.q.trim() !== "") {
+    const query = filters.q.trim().toLowerCase();
+    const haystack = [
+      product.nameBn,
+      product.descriptionBn ?? "",
+      product.categoryNameBn,
+      product.slug,
+      product.referenceKey ?? "",
+      product.colorTags.join(" "),
+      product.searchKeywords ?? "",
+    ]
+      .join(" ")
+      .toLowerCase();
+    if (!haystack.includes(query)) return false;
+  }
+
+  return true;
+}
+
+export function sortCatalogProducts<T extends { price: number; referenceKey: string | null }>(
+  items: T[],
+  sort: CatalogFilterOptions["sort"] = "default"
+): T[] {
+  const copy = [...items];
+  if (sort === "price_asc") {
+    return copy.sort((a, b) => a.price - b.price || compareRefKeys(a.referenceKey, b.referenceKey));
+  }
+  if (sort === "price_desc") {
+    return copy.sort((a, b) => b.price - a.price || compareRefKeys(a.referenceKey, b.referenceKey));
+  }
+  return copy.sort((a, b) => compareRefKeys(a.referenceKey, b.referenceKey));
+}
+
+function compareRefKeys(a: string | null, b: string | null): number {
+  const order = ["n1", "n2", "n3", "n4", "n5", "n6", "t1", "t2", "t3", "t4", "t5"];
+  const ia = a ? order.indexOf(a) : -1;
+  const ib = b ? order.indexOf(b) : -1;
+  if (ia !== -1 && ib !== -1) return ia - ib;
+  if (ia !== -1) return -1;
+  if (ib !== -1) return 1;
+  return (a ?? "").localeCompare(b ?? "");
+}
+
+async function readProductMetaCache(slug: string): Promise<CachedProductMeta | null> {
+  try {
+    const redis = getRedis();
+    const raw = await redis.get(REDIS_KEYS.product(slug));
+    if (!raw) return null;
+    return JSON.parse(raw) as CachedProductMeta;
+  } catch {
+    return null;
+  }
+}
+
+async function writeProductMetaCache(slug: string, meta: CachedProductMeta): Promise<void> {
+  try {
+    const redis = getRedis();
+    await redis.set(
+      REDIS_KEYS.product(slug),
+      JSON.stringify(meta),
+      "EX",
+      REDIS_TTL_SECONDS.productCache
+    );
+  } catch {
+    // Redis cache is optional; database remains source of truth.
+  }
+}
+
+export async function invalidateProductCache(slug?: string): Promise<void> {
+  try {
+    const redis = getRedis();
+    if (slug) {
+      await redis.del(REDIS_KEYS.product(slug));
+    }
+    const keys = await redis.keys("products:list:*");
+    if (keys.length > 0) {
+      await redis.del(...keys);
+    }
+  } catch {
+    // Ignore cache invalidation error if Redis is unavailable.
+  }
+}
+
+export async function getAllActiveProducts(
+  filters: CatalogFilterOptions = {}
+): Promise<{ items: CatalogProductDto[]; total: number }> {
+  const rows = await db
+    .select({
+      id: products.id,
+      referenceKey: products.referenceKey,
+      slug: products.slug,
+      categorySlug: categories.slug,
+      categoryNameBn: categories.nameBn,
+      nameBn: products.nameBn,
+      descriptionBn: products.descriptionBn,
+      price: products.price,
+      colorTags: products.colorTags,
+      searchKeywords: products.searchKeywords,
+    })
+    .from(products)
+    .innerJoin(categories, eq(products.categoryId, categories.id))
+    .where(eq(products.isActive, true))
+    .orderBy(asc(products.createdAt));
+
+  if (rows.length === 0) {
+    return { items: [], total: 0 };
+  }
+
+  const imageRows = await db
+    .select()
+    .from(productImages)
+    .orderBy(asc(productImages.position));
+
+  const variantRows = await db
+    .select()
+    .from(variants)
+    .orderBy(asc(variants.size));
+
+  const imagesByProduct = new Map<string, typeof imageRows>();
+  for (const img of imageRows) {
+    const arr = imagesByProduct.get(img.productId) ?? [];
+    arr.push(img);
+    imagesByProduct.set(img.productId, arr);
+  }
+
+  const variantsByProduct = new Map<string, CatalogVariantDto[]>();
+  for (const v of variantRows) {
+    const arr = variantsByProduct.get(v.productId) ?? [];
+    arr.push({
+      id: v.id,
+      size: v.size as ProductSize,
+      sku: v.sku,
+      stock: v.stock,
+    });
+    variantsByProduct.set(v.productId, arr);
+  }
+
+  const hydrated = rows.map((row) => {
+    const imgs = imagesByProduct.get(row.id) ?? [];
+    const cardImg = imgs.find((i) => i.kind === "card") ?? imgs[0];
+    const fullImg = imgs.find((i) => i.kind === "full") ?? imgs[0];
+    const prodVariants = sortVariants(variantsByProduct.get(row.id) ?? []);
+    const inStock = prodVariants.some((v) => v.stock > 0);
+
+    return {
+      id: row.id,
+      referenceKey: row.referenceKey,
+      slug: row.slug,
+      categorySlug: row.categorySlug,
+      categoryNameBn: row.categoryNameBn,
+      nameBn: row.nameBn,
+      descriptionBn: row.descriptionBn,
+      price: row.price,
+      colorTags: row.colorTags,
+      searchKeywords: row.searchKeywords,
+      cardImageUrl: cardImg?.url ?? "/images/products/n1-card.webp",
+      fullImageUrl: fullImg?.url ?? "/images/products/n1-full.webp",
+      variants: prodVariants,
+      inStock,
+    };
+  });
+
+  const filtered = hydrated.filter((item) => matchesProductFilters(item, filters));
+  const sorted = sortCatalogProducts(filtered, filters.sort ?? "default");
+
+  const page = Math.max(1, filters.page ?? 1);
+  const limit = Math.min(50, Math.max(1, filters.limit ?? 50));
+  const start = (page - 1) * limit;
+
+  const paginated: CatalogProductDto[] = sorted.slice(start, start + limit).map((item) => {
+    const { searchKeywords: _kw, ...dto } = item;
+    void _kw;
+    return dto;
+  });
+
+  return {
+    items: paginated,
+    total: sorted.length,
+  };
+}
+
+export async function getProductBySlug(
+  slug: string
+): Promise<{ product: CatalogProductDto; related: CatalogProductDto[] } | null> {
+  // Always read live price and variant stock from PostgreSQL (never from Redis cache).
+  const [row] = await db
+    .select({
+      id: products.id,
+      referenceKey: products.referenceKey,
+      slug: products.slug,
+      categorySlug: categories.slug,
+      categoryNameBn: categories.nameBn,
+      nameBn: products.nameBn,
+      descriptionBn: products.descriptionBn,
+      price: products.price,
+      colorTags: products.colorTags,
+      searchKeywords: products.searchKeywords,
+      isActive: products.isActive,
+    })
+    .from(products)
+    .innerJoin(categories, eq(products.categoryId, categories.id))
+    .where(eq(products.slug, slug))
+    .limit(1);
+
+  if (!row || !row.isActive) {
+    return null;
+  }
+
+  let cachedMeta = await readProductMetaCache(slug);
+  if (!cachedMeta) {
+    const imgs = await db
+      .select()
+      .from(productImages)
+      .where(eq(productImages.productId, row.id))
+      .orderBy(asc(productImages.position));
+    const cardImg = imgs.find((i) => i.kind === "card") ?? imgs[0];
+    const fullImg = imgs.find((i) => i.kind === "full") ?? imgs[0];
+
+    cachedMeta = {
+      id: row.id,
+      referenceKey: row.referenceKey,
+      slug: row.slug,
+      categorySlug: row.categorySlug,
+      categoryNameBn: row.categoryNameBn,
+      nameBn: row.nameBn,
+      descriptionBn: row.descriptionBn,
+      colorTags: row.colorTags,
+      searchKeywords: row.searchKeywords,
+      cardImageUrl: cardImg?.url ?? "/images/products/n1-card.webp",
+      fullImageUrl: fullImg?.url ?? "/images/products/n1-full.webp",
+    };
+    await writeProductMetaCache(slug, cachedMeta);
+  }
+
+  const prodVariantRows = await db
+    .select()
+    .from(variants)
+    .where(eq(variants.productId, row.id))
+    .orderBy(desc(variants.stock));
+
+  const prodVariants = sortVariants(
+    prodVariantRows.map((v) => ({
+      id: v.id,
+      size: v.size as ProductSize,
+      sku: v.sku,
+      stock: v.stock,
+    }))
+  );
+
+  const product: CatalogProductDto = {
+    id: row.id,
+    referenceKey: cachedMeta.referenceKey,
+    slug: row.slug,
+    categorySlug: cachedMeta.categorySlug,
+    categoryNameBn: cachedMeta.categoryNameBn,
+    nameBn: row.nameBn,
+    descriptionBn: row.descriptionBn,
+    price: row.price,
+    colorTags: row.colorTags,
+    cardImageUrl: cachedMeta.cardImageUrl,
+    fullImageUrl: cachedMeta.fullImageUrl,
+    variants: prodVariants,
+    inStock: prodVariants.some((v) => v.stock > 0),
+  };
+
+  const { items: categorySiblings } = await getAllActiveProducts({
+    category: row.categorySlug,
+  });
+  const related = categorySiblings.filter((p) => p.slug !== row.slug).slice(0, 4);
+
+  return { product, related };
+}

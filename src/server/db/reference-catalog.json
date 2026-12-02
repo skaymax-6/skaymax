@@ -1,0 +1,386 @@
+{
+  "extractedAt": "2026-12-02T20:03:41.448Z",
+  "logos": {
+    "light": {
+      "webp": "/images/logo/skaymax-light.webp",
+      "avif": "/images/logo/skaymax-light.avif",
+      "width": 606,
+      "height": 180,
+      "webpBytes": 14250,
+      "avifBytes": 8724
+    },
+    "dark": {
+      "webp": "/images/logo/skaymax-dark.webp",
+      "avif": "/images/logo/skaymax-dark.avif",
+      "width": 606,
+      "height": 180,
+      "webpBytes": 18800,
+      "avifBytes": 12113
+    }
+  },
+  "whyImages": [
+    {
+      "key": "collar-contrast",
+      "altBn": "কলারের কনট্রাস্ট টেক্সচার",
+      "webp": "/images/why/collar-contrast.webp",
+      "avif": "/images/why/collar-contrast.avif",
+      "width": 313,
+      "height": 233,
+      "webpBytes": 7740,
+      "avifBytes": 7267
+    },
+    {
+      "key": "cuff-detail",
+      "altBn": "কাফের ডিটেইল",
+      "webp": "/images/why/cuff-detail.webp",
+      "avif": "/images/why/cuff-detail.avif",
+      "width": 235,
+      "height": 233,
+      "webpBytes": 7030,
+      "avifBytes": 6497
+    },
+    {
+      "key": "fabric-texture",
+      "altBn": "কাপড়ের টেক্সচার",
+      "webp": "/images/why/fabric-texture.webp",
+      "avif": "/images/why/fabric-texture.avif",
+      "width": 235,
+      "height": 221,
+      "webpBytes": 13932,
+      "avifBytes": 10832
+    }
+  ],
+  "products": [
+    {
+      "key": "n1",
+      "slug": "black-silver-grey-panjabi",
+      "categorySlug": "panjabi",
+      "nameBn": "ব্ল্যাক + সিলভার গ্রে",
+      "descriptionBn": "কলার ও কাফ গ্রে প্রিন্ট",
+      "price": 2450,
+      "outOfStock": false,
+      "colorTags": [
+        "ব্ল্যাক"
+      ],
+      "searchKeywords": "black grey gray silver",
+      "images": {
+        "card": {
+          "webp": "/images/products/n1-card.webp",
+          "avif": "/images/products/n1-card.avif",
+          "width": 535,
+          "height": 1312,
+          "webpBytes": 44154,
+          "avifBytes": 37736
+        },
+        "full": {
+          "webp": "/images/products/n1-full.webp",
+          "avif": "/images/products/n1-full.avif",
+          "width": 1000,
+          "height": 1094,
+          "webpBytes": 94396,
+          "avifBytes": 73603
+        }
+      }
+    },
+    {
+      "key": "n2",
+      "slug": "denim-blue-panjabi",
+      "categorySlug": "panjabi",
+      "nameBn": "ডেনিম ব্লু",
+      "descriptionBn": "কলার ও কাফ ব্লু প্রিন্ট",
+      "price": 2450,
+      "outOfStock": false,
+      "colorTags": [
+        "ব্লু"
+      ],
+      "searchKeywords": "denim blue navy steel",
+      "images": {
+        "card": {
+          "webp": "/images/products/n2-card.webp",
+          "avif": "/images/products/n2-card.avif",
+          "width": 535,
+          "height": 1312,
+          "webpBytes": 72028,
+          "avifBytes": 59117
+        },
+        "full": {
+          "webp": "/images/products/n2-full.webp",
+          "avif": "/images/products/n2-full.avif",
+          "width": 1000,
+          "height": 1094,
+          "webpBytes": 142342,
+          "avifBytes": 106869
+        }
+      }
+    },
+    {
+      "key": "n3",
+      "slug": "stone-grey-panjabi",
+      "categorySlug": "panjabi",
+      "nameBn": "স্টোন গ্রে",
+      "descriptionBn": "কলার ও কাফ কালো এমব্রয়ডারি",
+      "price": 2450,
+      "outOfStock": false,
+      "colorTags": [
+        "গ্রে"
+      ],
+      "searchKeywords": "stone grey gray beige ash black",
+      "images": {
+        "card": {
+          "webp": "/images/products/n3-card.webp",
+          "avif": "/images/products/n3-card.avif",
+          "width": 560,
+          "height": 1375,
+          "webpBytes": 71932,
+          "avifBytes": 59722
+        },
+        "full": {
+          "webp": "/images/products/n3-full.webp",
+          "avif": "/images/products/n3-full.avif",
+          "width": 1000,
+          "height": 1094,
+          "webpBytes": 154050,
+          "avifBytes": 115157
+        }
+      }
+    },
+    {
+      "key": "n4",
+      "slug": "sky-blue-navy-panjabi",
+      "categorySlug": "panjabi",
+      "nameBn": "স্কাই ব্লু + নেভি",
+      "descriptionBn": "কলার ও কাফ নেভি এমব্রয়ডারি",
+      "price": 2450,
+      "outOfStock": false,
+      "colorTags": [
+        "ব্লু"
+      ],
+      "searchKeywords": "sky light blue navy",
+      "images": {
+        "card": {
+          "webp": "/images/products/n4-card.webp",
+          "avif": "/images/products/n4-card.avif",
+          "width": 535,
+          "height": 1312,
+          "webpBytes": 95600,
+          "avifBytes": 74013
+        },
+        "full": {
+          "webp": "/images/products/n4-full.webp",
+          "avif": "/images/products/n4-full.avif",
+          "width": 1000,
+          "height": 1094,
+          "webpBytes": 149792,
+          "avifBytes": 111860
+        }
+      }
+    },
+    {
+      "key": "n5",
+      "slug": "silver-grey-black-panjabi",
+      "categorySlug": "panjabi",
+      "nameBn": "সিলভার গ্রে + কালো",
+      "descriptionBn": "কলার ও কাফ কালো টেক্সচার",
+      "price": 2450,
+      "outOfStock": true,
+      "colorTags": [
+        "গ্রে"
+      ],
+      "searchKeywords": "silver grey gray black",
+      "images": {
+        "card": {
+          "webp": "/images/products/n5-card.webp",
+          "avif": "/images/products/n5-card.avif",
+          "width": 535,
+          "height": 1312,
+          "webpBytes": 59036,
+          "avifBytes": 51144
+        },
+        "full": {
+          "webp": "/images/products/n5-full.webp",
+          "avif": "/images/products/n5-full.avif",
+          "width": 1000,
+          "height": 1333,
+          "webpBytes": 117688,
+          "avifBytes": 91297
+        }
+      }
+    },
+    {
+      "key": "n6",
+      "slug": "slate-grey-black-panjabi",
+      "categorySlug": "panjabi",
+      "nameBn": "স্লেট গ্রে + কালো",
+      "descriptionBn": "কলার ও কাফ কালো এমব্রয়ডারি",
+      "price": 2450,
+      "outOfStock": true,
+      "colorTags": [
+        "গ্রে"
+      ],
+      "searchKeywords": "slate grey gray charcoal black",
+      "images": {
+        "card": {
+          "webp": "/images/products/n6-card.webp",
+          "avif": "/images/products/n6-card.avif",
+          "width": 535,
+          "height": 1115,
+          "webpBytes": 34464,
+          "avifBytes": 30893
+        },
+        "full": {
+          "webp": "/images/products/n6-full.webp",
+          "avif": "/images/products/n6-full.avif",
+          "width": 900,
+          "height": 1875,
+          "webpBytes": 68608,
+          "avifBytes": 54765
+        }
+      }
+    },
+    {
+      "key": "t1",
+      "slug": "charcoal-grey-emirati-thobe",
+      "categorySlug": "emirati-thobe",
+      "nameBn": "চারকোল গ্রে থোব",
+      "descriptionBn": "প্রিমিয়াম Emirati Thobe, প্লেইন ফিনিশ",
+      "price": 2950,
+      "outOfStock": false,
+      "colorTags": [],
+      "searchKeywords": "thobe emirati charcoal grey gray থোব",
+      "images": {
+        "card": {
+          "webp": "/images/products/t1-card.webp",
+          "avif": "/images/products/t1-card.avif",
+          "width": 535,
+          "height": 1312,
+          "webpBytes": 30878,
+          "avifBytes": 25224
+        },
+        "full": {
+          "webp": "/images/products/t1-full.webp",
+          "avif": "/images/products/t1-full.avif",
+          "width": 1000,
+          "height": 1094,
+          "webpBytes": 82396,
+          "avifBytes": 66475
+        }
+      }
+    },
+    {
+      "key": "t2",
+      "slug": "silver-grey-emirati-thobe",
+      "categorySlug": "emirati-thobe",
+      "nameBn": "সিলভার গ্রে থোব",
+      "descriptionBn": "প্রিমিয়াম Emirati Thobe, প্লেইন ফিনিশ",
+      "price": 2950,
+      "outOfStock": false,
+      "colorTags": [],
+      "searchKeywords": "thobe emirati silver grey gray সিলভার থোব",
+      "images": {
+        "card": {
+          "webp": "/images/products/t2-card.webp",
+          "avif": "/images/products/t2-card.avif",
+          "width": 535,
+          "height": 1312,
+          "webpBytes": 29002,
+          "avifBytes": 23450
+        },
+        "full": {
+          "webp": "/images/products/t2-full.webp",
+          "avif": "/images/products/t2-full.avif",
+          "width": 700,
+          "height": 1716,
+          "webpBytes": 39970,
+          "avifBytes": 32822
+        }
+      }
+    },
+    {
+      "key": "t3",
+      "slug": "navy-blue-emirati-thobe",
+      "categorySlug": "emirati-thobe",
+      "nameBn": "নেভি ব্লু থোব",
+      "descriptionBn": "প্রিমিয়াম Emirati Thobe, প্লেইন ফিনিশ",
+      "price": 2950,
+      "outOfStock": false,
+      "colorTags": [],
+      "searchKeywords": "thobe emirati navy blue নেভি থোব",
+      "images": {
+        "card": {
+          "webp": "/images/products/t3-card.webp",
+          "avif": "/images/products/t3-card.avif",
+          "width": 535,
+          "height": 1312,
+          "webpBytes": 27994,
+          "avifBytes": 22788
+        },
+        "full": {
+          "webp": "/images/products/t3-full.webp",
+          "avif": "/images/products/t3-full.avif",
+          "width": 700,
+          "height": 1716,
+          "webpBytes": 38848,
+          "avifBytes": 32070
+        }
+      }
+    },
+    {
+      "key": "t4",
+      "slug": "white-emirati-thobe",
+      "categorySlug": "emirati-thobe",
+      "nameBn": "সাদা থোব",
+      "descriptionBn": "প্রিমিয়াম Emirati Thobe, প্লেইন ফিনিশ",
+      "price": 2950,
+      "outOfStock": false,
+      "colorTags": [],
+      "searchKeywords": "thobe emirati white সাদা থোব",
+      "images": {
+        "card": {
+          "webp": "/images/products/t4-card.webp",
+          "avif": "/images/products/t4-card.avif",
+          "width": 535,
+          "height": 1312,
+          "webpBytes": 27898,
+          "avifBytes": 22912
+        },
+        "full": {
+          "webp": "/images/products/t4-full.webp",
+          "avif": "/images/products/t4-full.avif",
+          "width": 700,
+          "height": 1716,
+          "webpBytes": 38506,
+          "avifBytes": 31825
+        }
+      }
+    },
+    {
+      "key": "t5",
+      "slug": "coffee-brown-emirati-thobe",
+      "categorySlug": "emirati-thobe",
+      "nameBn": "কফি ব্রাউন থোব",
+      "descriptionBn": "প্রিমিয়াম Emirati Thobe, প্লেইন ফিনিশ",
+      "price": 2950,
+      "outOfStock": false,
+      "colorTags": [],
+      "searchKeywords": "thobe emirati coffee brown কফি ব্রাউন থোব",
+      "images": {
+        "card": {
+          "webp": "/images/products/t5-card.webp",
+          "avif": "/images/products/t5-card.avif",
+          "width": 535,
+          "height": 1312,
+          "webpBytes": 28874,
+          "avifBytes": 23752
+        },
+        "full": {
+          "webp": "/images/products/t5-full.webp",
+          "avif": "/images/products/t5-full.avif",
+          "width": 700,
+          "height": 1716,
+          "webpBytes": 40992,
+          "avifBytes": 33722
+        }
+      }
+    }
+  ]
+}

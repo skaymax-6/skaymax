@@ -1,0 +1,452 @@
+import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { resolveDeliveryFee, type OrderStatus } from "@/lib/config/business";
+import { computeOrderTotals } from "@/lib/money";
+import type { CreateOrderInput, TrackOrderInput } from "@/lib/validation";
+import {
+  db,
+  orderEvents,
+  orderItems,
+  orders,
+  products,
+  variants,
+} from "@/server/db";
+import { getNotificationQueue } from "@/server/queue";
+
+export class OrderError extends Error {
+  constructor(
+    public readonly code:
+      | "OUT_OF_STOCK"
+      | "VARIANT_NOT_FOUND"
+      | "INVALID_STATUS_TRANSITION"
+      | "ORDER_NOT_FOUND"
+      | "CONFIG_MISSING",
+    public readonly statusCode: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "OrderError";
+  }
+}
+
+export interface CreatedOrderSummary {
+  id: string;
+  orderNo: number;
+  status: OrderStatus;
+  paymentMethod: string;
+  customerName: string;
+  phone: string;
+  address: string;
+  district: string;
+  subtotal: number;
+  deliveryFee: number;
+  deliveryFeeConfigured: boolean;
+  total: number;
+  createdAt: string;
+  items: Array<{
+    variantId: string;
+    nameSnapshot: string;
+    sizeSnapshot: string;
+    unitPrice: number;
+    qty: number;
+  }>;
+  replayed: boolean;
+}
+
+export interface TrackedOrderView {
+  orderNo: number;
+  status: OrderStatus;
+  customerName: string;
+  district: string;
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  paymentMethod: string;
+  createdAt: string;
+  items: Array<{
+    nameSnapshot: string;
+    sizeSnapshot: string;
+    unitPrice: number;
+    qty: number;
+  }>;
+  events: Array<{
+    status: OrderStatus;
+    note: string | null;
+    createdAt: string;
+  }>;
+}
+
+/**
+ * Merges duplicate variantId entries in cart payload and sorts deterministically
+ * to avoid row-lock deadlocks across concurrent transactions.
+ */
+export function normalizeOrderItemsInput(
+  items: ReadonlyArray<{ variantId: string; qty: number }>
+): Array<{ variantId: string; qty: number }> {
+  const merged = new Map<string, number>();
+  for (const item of items) {
+    merged.set(item.variantId, (merged.get(item.variantId) ?? 0) + item.qty);
+  }
+  return Array.from(merged.entries())
+    .map(([variantId, qty]) => ({ variantId, qty }))
+    .sort((a, b) => a.variantId.localeCompare(b.variantId));
+}
+
+async function loadOrderSummaryById(
+  orderId: string,
+  replayed: boolean,
+  deliveryFeeConfigured: boolean
+): Promise<CreatedOrderSummary> {
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.id, orderId))
+    .limit(1);
+
+  if (!order) {
+    throw new OrderError("ORDER_NOT_FOUND", 404, "অর্ডার পাওয়া যায়নি।");
+  }
+
+  const items = await db
+    .select({
+      variantId: orderItems.variantId,
+      nameSnapshot: orderItems.nameSnapshot,
+      sizeSnapshot: orderItems.sizeSnapshot,
+      unitPrice: orderItems.unitPrice,
+      qty: orderItems.qty,
+    })
+    .from(orderItems)
+    .where(eq(orderItems.orderId, order.id));
+
+  return {
+    id: order.id,
+    orderNo: order.orderNo,
+    status: order.status,
+    paymentMethod: order.paymentMethod,
+    customerName: order.customerName,
+    phone: order.phone,
+    address: order.address,
+    district: order.district,
+    subtotal: order.subtotal,
+    deliveryFee: order.deliveryFee,
+    deliveryFeeConfigured,
+    total: order.total,
+    createdAt: order.createdAt.toISOString(),
+    items,
+    replayed,
+  };
+}
+
+/**
+ * Creates a COD order inside a single PostgreSQL transaction:
+ * 1. Idempotency check (returns existing order if idempotencyKey already exists).
+ * 2. Atomic stock reduction per variant (`stock = stock - qty WHERE id = ? AND stock >= qty`).
+ * 3. Server-side price & total calculation from DB values only.
+ * 4. Insert order, order_items snapshots, and initial order_event; commit.
+ * 5. Enqueue SMS and admin alert jobs outside the transaction.
+ */
+export async function createOrderAtomic(
+  input: CreateOrderInput,
+  userId: string | null = null
+): Promise<CreatedOrderSummary> {
+  let deliveryConfig: { amount: number; isConfigured: boolean };
+  try {
+    deliveryConfig = resolveDeliveryFee(input.district);
+  } catch (err) {
+    throw new OrderError("CONFIG_MISSING", 503, (err as Error).message);
+  }
+
+  const existingByKey = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.idempotencyKey, input.idempotencyKey))
+    .limit(1);
+
+  if (existingByKey.length > 0) {
+    return loadOrderSummaryById(existingByKey[0].id, true, deliveryConfig.isConfigured);
+  }
+
+  const normalizedItems = normalizeOrderItemsInput(input.items);
+
+  const createdOrder = await db.transaction(async (tx) => {
+    const existingInTx = await tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.idempotencyKey, input.idempotencyKey))
+      .limit(1);
+
+    if (existingInTx.length > 0) {
+      return { id: existingInTx[0].id, replayed: true as const };
+    }
+
+    const lineItemsToInsert: Array<{
+      variantId: string;
+      nameSnapshot: string;
+      sizeSnapshot: string;
+      unitPrice: number;
+      qty: number;
+    }> = [];
+
+    for (const reqItem of normalizedItems) {
+      const [variantMeta] = await tx
+        .select({
+          variantId: variants.id,
+          size: variants.size,
+          stock: variants.stock,
+          productNameBn: products.nameBn,
+          price: products.price,
+          isActive: products.isActive,
+        })
+        .from(variants)
+        .innerJoin(products, eq(variants.productId, products.id))
+        .where(eq(variants.id, reqItem.variantId))
+        .limit(1);
+
+      if (!variantMeta || !variantMeta.isActive) {
+        throw new OrderError(
+          "VARIANT_NOT_FOUND",
+          404,
+          "নির্বাচিত পণ্য বা সাইজ পাওয়া যায়নি।"
+        );
+      }
+
+      const [updatedVariant] = await tx
+        .update(variants)
+        .set({
+          stock: sql`${variants.stock} - ${reqItem.qty}`,
+        })
+        .where(
+          and(eq(variants.id, reqItem.variantId), gte(variants.stock, reqItem.qty))
+        )
+        .returning({ id: variants.id, stock: variants.stock });
+
+      if (!updatedVariant) {
+        throw new OrderError(
+          "OUT_OF_STOCK",
+          409,
+          `${variantMeta.productNameBn} (সাইজ ${variantMeta.size}) পর্যাপ্ত স্টকে নেই।`
+        );
+      }
+
+      lineItemsToInsert.push({
+        variantId: variantMeta.variantId,
+        nameSnapshot: variantMeta.productNameBn,
+        sizeSnapshot: variantMeta.size,
+        unitPrice: variantMeta.price,
+        qty: reqItem.qty,
+      });
+    }
+
+    const totals = computeOrderTotals(lineItemsToInsert, deliveryConfig.amount);
+
+    const [insertedOrder] = await tx
+      .insert(orders)
+      .values({
+        userId,
+        customerName: input.customerName,
+        phone: input.phone,
+        address: input.address,
+        district: input.district,
+        status: "pending",
+        paymentMethod: "cod",
+        subtotal: totals.subtotal,
+        deliveryFee: totals.deliveryFee,
+        total: totals.total,
+        idempotencyKey: input.idempotencyKey,
+      })
+      .returning();
+
+    await tx.insert(orderItems).values(
+      lineItemsToInsert.map((item) => ({
+        orderId: insertedOrder.id,
+        variantId: item.variantId,
+        nameSnapshot: item.nameSnapshot,
+        sizeSnapshot: item.sizeSnapshot,
+        unitPrice: item.unitPrice,
+        qty: item.qty,
+      }))
+    );
+
+    const feeNote = deliveryConfig.isConfigured
+      ? "অর্ডার গ্রহণ করা হয়েছে (COD)।"
+      : "অর্ডার গ্রহণ করা হয়েছে (COD); ডেলিভারি চার্জ কনফার্মেশনের সময় জানানো হবে।";
+
+    await tx.insert(orderEvents).values({
+      orderId: insertedOrder.id,
+      status: "pending",
+      note: feeNote,
+    });
+
+    return {
+      id: insertedOrder.id,
+      orderNo: insertedOrder.orderNo,
+      total: insertedOrder.total,
+      replayed: false as const,
+    };
+  });
+
+  const summary = await loadOrderSummaryById(
+    createdOrder.id,
+    createdOrder.replayed,
+    deliveryConfig.isConfigured
+  );
+
+  if (!createdOrder.replayed) {
+    try {
+      const queue = getNotificationQueue();
+      await queue.addBulk([
+        {
+          name: "order_confirmation_sms",
+          data: {
+            type: "order_confirmation_sms",
+            orderId: summary.id,
+            orderNo: summary.orderNo,
+            phone: summary.phone,
+            customerName: summary.customerName,
+            total: summary.total,
+          },
+        },
+        {
+          name: "admin_new_order_alert",
+          data: {
+            type: "admin_new_order_alert",
+            orderId: summary.id,
+            orderNo: summary.orderNo,
+            total: summary.total,
+            district: summary.district,
+          },
+        },
+      ]);
+    } catch (err) {
+      // Never fail a committed order because Redis/BullMQ queue is offline.
+      console.warn("[Order] Failed to enqueue notification jobs:", (err as Error).message);
+    }
+  }
+
+  return summary;
+}
+
+/**
+ * Transitions an order status and restocks variants EXACTLY ONCE if transitioning
+ * to 'cancelled' or 'returned' (guarded by `restocked_at IS NULL`).
+ */
+export async function updateOrderStatusWithRestock(
+  orderId: string,
+  nextStatus: OrderStatus,
+  note?: string
+): Promise<{ status: OrderStatus; restocked: boolean }> {
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.id, orderId))
+      .limit(1);
+
+    if (!existing) {
+      throw new OrderError("ORDER_NOT_FOUND", 404, "অর্ডার পাওয়া যায়নি।");
+    }
+
+    let restocked = false;
+    const shouldRestock = nextStatus === "cancelled" || nextStatus === "returned";
+
+    if (shouldRestock && existing.restockedAt === null) {
+      const [marked] = await tx
+        .update(orders)
+        .set({
+          status: nextStatus,
+          restockedAt: new Date(),
+        })
+        .where(and(eq(orders.id, orderId), isNull(orders.restockedAt)))
+        .returning({ id: orders.id });
+
+      if (marked) {
+        const items = await tx
+          .select({
+            variantId: orderItems.variantId,
+            qty: orderItems.qty,
+          })
+          .from(orderItems)
+          .where(eq(orderItems.orderId, orderId));
+
+        for (const item of items) {
+          await tx
+            .update(variants)
+            .set({
+              stock: sql`${variants.stock} + ${item.qty}`,
+            })
+            .where(eq(variants.id, item.variantId));
+        }
+        restocked = true;
+      }
+    } else {
+      await tx
+        .update(orders)
+        .set({ status: nextStatus })
+        .where(eq(orders.id, orderId));
+    }
+
+    await tx.insert(orderEvents).values({
+      orderId,
+      status: nextStatus,
+      note: note ?? (restocked ? "স্টক পুনরায় যোগ করা হয়েছে।" : null),
+    });
+
+    return { status: nextStatus, restocked };
+  });
+}
+
+/**
+ * Looks up a public order status by order number + normalized BD phone.
+ */
+export async function trackOrderByNoAndPhone(
+  input: TrackOrderInput
+): Promise<TrackedOrderView | null> {
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.orderNo, input.orderNo), eq(orders.phone, input.phone)))
+    .orderBy(desc(orders.createdAt))
+    .limit(1);
+
+  if (!order) {
+    return null;
+  }
+
+  const [items, events] = await Promise.all([
+    db
+      .select({
+        nameSnapshot: orderItems.nameSnapshot,
+        sizeSnapshot: orderItems.sizeSnapshot,
+        unitPrice: orderItems.unitPrice,
+        qty: orderItems.qty,
+      })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, order.id)),
+    db
+      .select({
+        status: orderEvents.status,
+        note: orderEvents.note,
+        createdAt: orderEvents.createdAt,
+      })
+      .from(orderEvents)
+      .where(eq(orderEvents.orderId, order.id))
+      .orderBy(asc(orderEvents.createdAt), asc(orderEvents.id)),
+  ]);
+
+  return {
+    orderNo: order.orderNo,
+    status: order.status,
+    customerName: order.customerName,
+    district: order.district,
+    subtotal: order.subtotal,
+    deliveryFee: order.deliveryFee,
+    total: order.total,
+    paymentMethod: order.paymentMethod,
+    createdAt: order.createdAt.toISOString(),
+    items,
+    events: events.map((ev) => ({
+      status: ev.status,
+      note: ev.note,
+      createdAt: ev.createdAt.toISOString(),
+    })),
+  };
+}

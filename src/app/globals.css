@@ -1,26 +1,212 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #f4f4f2;
+  --surface: #ffffff;
+  --ink: #141414;
+  --muted: #4d4d4d;
+  --line: #dcdcd8;
+  --rail: #3a312b;
+  --orange: #f28a1e;
+  --red: #e8302b;
+  --peach-bg: #f6f1ea;
+  --peach-surface: #fffdf9;
+  --peach-ink: #1c1714;
+  --peach-muted: #5c534c;
+  --peach-line: #e3d9cc;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    --bg: #161616;
+    --surface: #202020;
+    --ink: #f2f2f0;
+    --muted: #c9c9c9;
+    --line: #343434;
+    --rail: #bdbdbd;
   }
 }
 
+:root[data-theme="dark"] {
+  --bg: #161616;
+  --surface: #202020;
+  --ink: #f2f2f0;
+  --muted: #c9c9c9;
+  --line: #343434;
+  --rail: #bdbdbd;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-surface: var(--surface);
+  --color-foreground: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand-orange: var(--orange);
+  --color-brand-red: var(--red);
+  --font-head: var(--font-montserrat), var(--font-noto-bengali), var(--font-hind-siliguri), sans-serif;
+  --font-body: var(--font-noto-bengali), var(--font-montserrat), var(--font-hind-siliguri), sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--peach-bg);
+  background-image:
+    radial-gradient(900px 520px at 88% -4%, rgba(255, 255, 255, 0.85), transparent 62%),
+    radial-gradient(900px 560px at 2% 40%, rgba(246, 205, 170, 0.38), transparent 62%),
+    radial-gradient(1000px 640px at 50% 112%, rgba(240, 190, 150, 0.32), transparent 62%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  color: var(--peach-ink);
+  font-family: var(--font-body);
+  line-height: 1.75;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body {
+    background-color: var(--bg);
+    background-image: none;
+    color: var(--ink);
+  }
+}
+
+/* Keyframes (transform & opacity only) */
+@keyframes bzoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes brise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bfill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes sway {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(2.2deg);
+  }
+  45% {
+    transform: rotate(-1.8deg);
+  }
+  70% {
+    transform: rotate(0.9deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes tbob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes cartbump {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.skx-cart-bump {
+  animation: cartbump 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.skx-bzoom {
+  animation: bzoom 6s ease-out forwards;
+}
+
+.skx-brise-1 {
+  animation: brise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.skx-brise-2 {
+  animation: brise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+.skx-brise-3 {
+  animation: brise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+.skx-brise-4 {
+  animation: brise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
+}
+
+.skx-bfill {
+  transform-origin: left;
+  animation: bfill 5s linear forwards;
+}
+
+.skx-hanger {
+  transform-origin: 50% 0;
+}
+
+.skx-hanger:hover,
+.skx-hanger:focus-visible {
+  animation: sway 1.5s ease-in-out;
+}
+
+.skx-hanger-intro {
+  animation: sway 2s ease-in-out both;
+}
+
+.skx-trust-card:hover .skx-trust-icon {
+  animation: tbob 0.9s ease-in-out infinite;
+}
+
+.skx-rail-scroll {
+  scrollbar-width: none;
+}
+.skx-rail-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skx-bzoom,
+  .skx-brise-1,
+  .skx-brise-2,
+  .skx-brise-3,
+  .skx-brise-4,
+  .skx-bfill,
+  .skx-hanger,
+  .skx-hanger:hover,
+  .skx-hanger:focus-visible,
+  .skx-hanger-intro,
+  .skx-trust-card:hover .skx-trust-icon {
+    animation: none !important;
+    transition: none !important;
+  }
 }
