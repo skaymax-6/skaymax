@@ -1,0 +1,185 @@
+import { and, eq } from "drizzle-orm";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { PRODUCT_SIZES } from "@/lib/config/business";
+import { authErrorResponse, requireStaffOrAdmin } from "@/features/auth/server";
+import { invalidateProductCache } from "@/features/catalog/queries";
+import { db, productImages, products, variants } from "@/server/db";
+
+const patchProductSchema = z.object({
+  nameBn: z.string().trim().min(2).max(160).optional(),
+  descriptionBn: z.string().trim().max(500).nullable().optional(),
+  price: z.coerce.number().int().positive("দাম ০ থেকে বেশি হতে হবে।").optional(),
+  isActive: z.boolean().optional(),
+  colorTags: z.array(z.string().trim().min(1)).optional(),
+  searchKeywords: z.string().trim().max(300).optional(),
+  cardImageUrl: z.string().trim().min(1).optional(),
+  fullImageUrl: z.string().trim().min(1).optional(),
+  variants: z
+    .array(
+      z.object({
+        size: z.enum(PRODUCT_SIZES),
+        stock: z.coerce.number().int().min(0, "স্টক ০ বা তার বেশি হতে হবে।"),
+      })
+    )
+    .optional(),
+});
+
+export async function PATCH(
+  request: NextRequest,
+  context: RouteContext<"/api/admin/products/[id]">
+) {
+  try {
+    await requireStaffOrAdmin();
+  } catch (err) {
+    return authErrorResponse(err) ?? NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await context.params;
+  if (!z.string().uuid().safeParse(id).success) {
+    return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const parsed = patchProductSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid payload", details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const data = parsed.data;
+
+  try {
+    const updated = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(products)
+        .where(eq(products.id, id))
+        .limit(1);
+
+      if (!existing) {
+        return null;
+      }
+
+      const [row] = await tx
+        .update(products)
+        .set({
+          ...(data.nameBn !== undefined ? { nameBn: data.nameBn } : {}),
+          ...(data.descriptionBn !== undefined ? { descriptionBn: data.descriptionBn } : {}),
+          ...(data.price !== undefined ? { price: data.price } : {}),
+          ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+          ...(data.colorTags !== undefined ? { colorTags: data.colorTags } : {}),
+          ...(data.searchKeywords !== undefined ? { searchKeywords: data.searchKeywords } : {}),
+        })
+        .where(eq(products.id, id))
+        .returning();
+
+      if (data.fullImageUrl) {
+        const [fullRow] = await tx
+          .select({ id: productImages.id })
+          .from(productImages)
+          .where(and(eq(productImages.productId, id), eq(productImages.kind, "full")))
+          .limit(1);
+        if (fullRow) {
+          await tx
+            .update(productImages)
+            .set({ url: data.fullImageUrl })
+            .where(eq(productImages.id, fullRow.id));
+        } else {
+          await tx.insert(productImages).values({
+            productId: id,
+            url: data.fullImageUrl,
+            altBn: `${row.nameBn} বিস্তারিত`,
+            kind: "full",
+            position: 0,
+          });
+        }
+      }
+
+      if (data.cardImageUrl) {
+        const [cardRow] = await tx
+          .select({ id: productImages.id })
+          .from(productImages)
+          .where(and(eq(productImages.productId, id), eq(productImages.kind, "card")))
+          .limit(1);
+        if (cardRow) {
+          await tx
+            .update(productImages)
+            .set({ url: data.cardImageUrl })
+            .where(eq(productImages.id, cardRow.id));
+        } else {
+          await tx.insert(productImages).values({
+            productId: id,
+            url: data.cardImageUrl,
+            altBn: row.nameBn,
+            kind: "card",
+            position: 1,
+          });
+        }
+      }
+
+      if (data.variants) {
+        for (const v of data.variants) {
+          await tx
+            .update(variants)
+            .set({ stock: v.stock })
+            .where(and(eq(variants.productId, id), eq(variants.size, v.size)));
+        }
+      }
+
+      return row;
+    });
+
+    if (!updated) {
+      return NextResponse.json({ error: "পণ্যটি পাওয়া যায়নি।" }, { status: 404 });
+    }
+
+    await invalidateProductCache(updated.slug);
+    return NextResponse.json({ product: updated });
+  } catch (err) {
+    console.error("[Admin PATCH /api/admin/products/[id]] Failed:", err);
+    return NextResponse.json({ error: "পণ্য আপডেট করা যায়নি।" }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  context: RouteContext<"/api/admin/products/[id]">
+) {
+  try {
+    await requireStaffOrAdmin({ requireAdmin: true });
+  } catch (err) {
+    return authErrorResponse(err) ?? NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  if (!z.string().uuid().safeParse(id).success) {
+    return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
+  }
+
+  try {
+    const [archived] = await db
+      .update(products)
+      .set({ isActive: false })
+      .where(eq(products.id, id))
+      .returning();
+
+    if (!archived) {
+      return NextResponse.json({ error: "পণ্যটি পাওয়া যায়নি।" }, { status: 404 });
+    }
+
+    await invalidateProductCache(archived.slug);
+    return NextResponse.json({ archived: true, id: archived.id });
+  } catch (err) {
+    console.error("[Admin DELETE /api/admin/products/[id]] Failed:", err);
+    return NextResponse.json({ error: "পণ্য নিষ্ক্রিয় করা যায়নি।" }, { status: 500 });
+  }
+}

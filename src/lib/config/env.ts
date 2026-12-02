@@ -12,6 +12,11 @@ const envSchema = z.object({
   REDIS_URL: z.string().min(1, "REDIS_URL is required"),
   AUTH_SECRET: z.string().min(16, "AUTH_SECRET must be at least 16 characters"),
   SITE_URL: z.string().url().default("http://localhost:3000"),
+  ENABLE_PHONE_OTP: z
+    .enum(["true", "false"])
+    .optional()
+    .default("false")
+    .transform((v) => v === "true"),
   SMS_PROVIDER: z.enum(["console", "custom"]).default("console"),
   SMS_API_KEY: z.string().optional().default(""),
   STORAGE_ACCESS_KEY: z.string().optional().default(""),

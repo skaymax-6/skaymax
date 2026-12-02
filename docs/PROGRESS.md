@@ -31,3 +31,24 @@
 - [x] Added Phase 3 unit tests (`tests/unit/order-rules.test.ts`).
 - [x] Ran Phase 3 `typecheck`, `lint`, `test:run` (5 files / 16 tests), and `build` cleanly (`/cart` static; `/checkout`, `/track` Partial Prerender; `/api/orders`, `/api/orders/track` dynamic).
 - [ ] Live DB checkout, idempotency replay, concurrent stock decrement, and order tracking integration tests — pending Docker Desktop Postgres + Redis running on host.
+
+## Phase 4 — Admin Panel, RBAC, 2FA, Image Upload, Invoice Print
+
+- [x] Better Auth server & client (`src/server/auth/index.ts`, `src/features/auth/client.ts`, `/api/auth/[...all]`) with Drizzle PG adapter (`usePlural: true`), `twoFactor()` plugin, and `disableSignUp: true`.
+- [x] Role checks inside every admin endpoint & page (`src/features/auth/server.ts`: `admin` & `staff` RBAC + admin 2FA enrollment prompt).
+- [x] Admin bootstrap script `npm run db:seed-admin` (`src/server/db/seed-admin.ts`).
+- [x] Admin APIs: `GET/POST /api/admin/products`, `PATCH/DELETE /api/admin/products/[id]` (with Redis cache invalidation), `POST /api/admin/upload` (Sharp WebP optimization), `GET /api/admin/orders`, and `GET/PATCH /api/admin/orders/[id]` (exact-once restock on cancel/return).
+- [x] Admin UI: `/admin/login` (email/password + TOTP 2FA), `/admin` dashboard + 2FA setup, `/admin/products`, `/admin/orders`, and printable `/admin/orders/[id]/invoice`.
+- [x] Added Phase 4 RBAC & 2FA unit tests (`tests/unit/admin-rbac.test.ts`).
+- [x] Ran Phase 4 `typecheck`, `lint`, `test:run` (6 files / 20 tests), and `build` cleanly.
+- [ ] Live DB admin authentication, 2FA TOTP verification, image upload, and order status restock runtime tests — pending Docker Desktop Postgres + Redis running on host.
+
+## Phase 5 — Customer Account, SMS, Webhooks & Worker (Phone OTP OFF for now)
+
+- [x] Owner requested Phone OTP kept OFF for now (`ENABLE_PHONE_OTP=false` added to `.env`, `.env.example`, `src/lib/config/env.ts`, and `docs/SPEC.md`).
+- [x] Implemented Redis-hashed OTP service + signed HTTP-only customer session (`src/server/services/otp.ts`), cleanly gated off when `ENABLE_PHONE_OTP=false`.
+- [x] Implemented `POST /api/auth/otp`, `POST /api/auth/verify`, `GET /api/me/orders`, and `POST/DELETE /api/me/addresses`.
+- [x] Implemented signature-verified `POST /api/webhooks/[provider]` (`src/server/services/webhook.ts`) for courier status updates.
+- [x] Built `/account` page (`src/app/(shop)/account/page.tsx`, `src/components/shop/AccountClient.tsx`) showing guest-checkout guidance while OTP is disabled.
+- [x] Added Phase 5 unit tests (`tests/unit/otp-sms-webhook.test.ts`).
+- [ ] Run Phase 5 type check, lint, unit tests, and production build.

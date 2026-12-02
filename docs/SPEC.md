@@ -70,7 +70,7 @@ skaymax/
 - **Product (`/products/[slug]`):** Gallery with zoom, size guide, live stock per size, related items.
 - **Cart & Guest Checkout:** Name, phone, address, district, Cash on Delivery (COD). Under 1 minute, no account required.
 - **Order Tracking (`/track`):** Order number + phone lookup.
-- **Account (`/account`):** Phone OTP login, order history, saved addresses.
+- **Account (`/account`):** Order history & saved addresses (Phone OTP login disabled for now via `ENABLE_PHONE_OTP=false` per owner request).
 - **Admin (`/admin`):** Products, images, stock, orders, status transitions, invoice print. Roles: `admin`, `staff`. 2FA for `admin`.
 - **Content Pages:** About, Contact, Refund & Return Policy, Privacy Policy, Terms & Conditions.
 

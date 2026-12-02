@@ -238,6 +238,13 @@ export function ShopHeader() {
                   সব পাঞ্জাবি ও থোব
                 </Link>
                 <Link
+                  href="/account"
+                  onClick={() => setAccOpen(false)}
+                  className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
+                >
+                  My Account
+                </Link>
+                <Link
                   href="/track"
                   onClick={() => setAccOpen(false)}
                   className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
