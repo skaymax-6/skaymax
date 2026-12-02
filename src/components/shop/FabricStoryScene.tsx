@@ -1,0 +1,154 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useRef } from "react";
+
+const STORY_FRAMES = [
+  {
+    step: "০১ · কলার ক্রাফ্ট",
+    title: "কলারের নিখুঁত কনট্রাস্ট টেক্সচার",
+    copy: "প্রতিটি পাঞ্জাবির কলারে আলাদা টেক্সচারের কনট্রাস্ট ফিনিশ, যা ফরমাল ও ক্যাজুয়াল দুই লুকেই মানানসই।",
+    img: "/images/why/collar-contrast.webp",
+    alt: "কলারের কনট্রাস্ট টেক্সচার",
+  },
+  {
+    step: "০২ · কাফ ডিটেইল",
+    title: "কাফে সূক্ষ্ম সেলাই ও ব্যালেন্স",
+    copy: "হাতের কাফে প্রিমিয়াম কনট্রাস্ট লাইন ও আরামদায়ক কাটিং, সারাদিন পরার উপযোগী।",
+    img: "/images/why/cuff-detail.webp",
+    alt: "কাফের ডিটেইল",
+  },
+  {
+    step: "০৩ · ব্রিদেবল কটন",
+    title: "নরম কটন ফেব্রিক, বারবার ধোয়াতেও রঙ অটুট",
+    copy: "বাংলাদেশের আবহাওয়ার জন্য বাছাই করা নরম কটন ব্লেন্ড — গরমে আরামদায়ক ও টেকসই।",
+    img: "/images/why/fabric-texture.webp",
+    alt: "কাপড়ের টেক্সচার",
+  },
+] as const;
+
+export function FabricStoryScene() {
+  const containerRef = useRef<HTMLElement>(null);
+  const loadedRef = useRef(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || loadedRef.current) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) return;
+
+    let ctxRevert: (() => void) | undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting) || loadedRef.current) return;
+        loadedRef.current = true;
+        observer.disconnect();
+
+        void Promise.all([import("gsap"), import("gsap/ScrollTrigger")]).then(
+          ([gsapMod, stMod]) => {
+            if (!containerRef.current) return;
+            const gsap = gsapMod.default;
+            const { ScrollTrigger } = stMod;
+            gsap.registerPlugin(ScrollTrigger);
+
+            const mm = gsap.matchMedia();
+            mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
+              const cards = gsap.utils.toArray<HTMLElement>(".skx-story-card", containerRef.current);
+              const imgs = gsap.utils.toArray<HTMLElement>(".skx-story-img", containerRef.current);
+
+              const tl = gsap.timeline({
+                scrollTrigger: {
+                  trigger: containerRef.current,
+                  start: "top 16%",
+                  end: "+=520",
+                  pin: true,
+                  scrub: 0.6,
+                },
+              });
+
+              cards.forEach((card, i) => {
+                if (i === 0) return;
+                tl.fromTo(
+                  card,
+                  { opacity: 0.35, y: 24 },
+                  { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" },
+                  i * 0.4
+                );
+              });
+
+              imgs.forEach((img, i) => {
+                tl.fromTo(
+                  img,
+                  { scale: 1 },
+                  { scale: 1.08, duration: 0.6, ease: "none" },
+                  i * 0.3
+                );
+              });
+            });
+
+            ctxRevert = () => mm.revert();
+          }
+        );
+      },
+      { rootMargin: "200px 0px" }
+    );
+
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      ctxRevert?.();
+    };
+  }, []);
+
+  return (
+    <section
+      ref={containerRef}
+      aria-label="কাপড় ও ফিনিশিং স্টোরি"
+      className="mx-auto mt-20 max-w-[1100px] px-[5vw]"
+    >
+      <div className="rounded-3xl border border-[#e3d9cc] bg-[var(--peach-surface)] p-6 shadow-xs md:p-10">
+        <div className="mb-8 text-center">
+          <p className="font-[family-name:var(--font-head)] text-xs font-bold tracking-[0.12em] text-[#b85a00] uppercase">
+            Fabric Close-Up Story
+          </p>
+          <h2 className="mt-1.5 font-[family-name:var(--font-head)] text-[clamp(22px,3vw,32px)] font-bold">
+            প্রতিটি সুতায় প্রিমিয়াম ফিনিশিং
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {STORY_FRAMES.map((frame) => (
+            <article
+              key={frame.step}
+              className="skx-story-card overflow-hidden rounded-2xl border border-[#e3d9cc] bg-white shadow-2xs"
+            >
+              <div className="overflow-hidden">
+                <Image
+                  src={frame.img}
+                  alt={frame.alt}
+                  width={360}
+                  height={270}
+                  className="skx-story-img aspect-[4/3] w-full object-cover"
+                />
+              </div>
+              <div className="p-5">
+                <p className="font-[family-name:var(--font-head)] text-xs font-bold text-[#b85a00]">
+                  {frame.step}
+                </p>
+                <h3 className="mt-1 font-[family-name:var(--font-head)] text-lg font-bold">
+                  {frame.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--peach-muted)]">
+                  {frame.copy}
+                </p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

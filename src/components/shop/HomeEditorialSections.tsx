@@ -1,9 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { motion, MotionConfig } from "motion/react";
 import { Ruler, Truck, Waves } from "lucide-react";
 import { STORE_INFO } from "@/lib/config/business";
+
+const LazyFabricStoryScene = dynamic(
+  () => import("./FabricStoryScene").then((m) => m.FabricStoryScene),
+  { ssr: false }
+);
 
 const REVEAL_PROPS = {
   initial: { opacity: 0, y: 18 },
@@ -22,27 +28,33 @@ export function HomeEditorialSections() {
         className="mx-auto mt-20 grid max-w-[1100px] grid-cols-1 items-center gap-8 px-[5vw] md:grid-cols-[minmax(0,420px)_1fr] md:gap-16"
       >
         <div className="mx-auto grid aspect-[1/1.05] w-full max-w-[420px] grid-cols-[1.25fr_1fr] grid-rows-2 gap-3">
-          <Image
-            src="/images/why/collar-contrast.webp"
-            alt="কলারের কনট্রাস্ট টেক্সচার"
-            width={313}
-            height={233}
-            className="row-span-2 h-full w-full rounded-[14px] object-cover"
-          />
-          <Image
-            src="/images/why/cuff-detail.webp"
-            alt="কাফের ডিটেইল"
-            width={235}
-            height={233}
-            className="h-full w-full rounded-[14px] object-cover"
-          />
-          <Image
-            src="/images/why/fabric-texture.webp"
-            alt="কাপড়ের টেক্সচার"
-            width={235}
-            height={221}
-            className="h-full w-full rounded-[14px] object-cover"
-          />
+          <div className="row-span-2 overflow-hidden rounded-[14px]">
+            <Image
+              src="/images/why/collar-contrast.webp"
+              alt="কলারের কনট্রাস্ট টেক্সচার"
+              width={313}
+              height={233}
+              className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04]"
+            />
+          </div>
+          <div className="overflow-hidden rounded-[14px]">
+            <Image
+              src="/images/why/cuff-detail.webp"
+              alt="কাফের ডিটেইল"
+              width={235}
+              height={233}
+              className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04]"
+            />
+          </div>
+          <div className="overflow-hidden rounded-[14px]">
+            <Image
+              src="/images/why/fabric-texture.webp"
+              alt="কাপড়ের টেক্সচার"
+              width={235}
+              height={221}
+              className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04]"
+            />
+          </div>
         </div>
 
         <div>
@@ -99,6 +111,8 @@ export function HomeEditorialSections() {
           </ul>
         </div>
       </motion.section>
+
+      <LazyFabricStoryScene />
 
       {/* Trust Band */}
       <motion.section

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { AnimatedReveal, AnimatedStaggerGrid } from "@/components/shop/AnimatedGrid";
 import { HangerRailSection } from "@/components/shop/HangerRailSection";
 import { HeroBannerSlider } from "@/components/shop/HeroBannerSlider";
 import { HomeEditorialSections } from "@/components/shop/HomeEditorialSections";
@@ -62,7 +63,7 @@ async function HomeCatalogContent() {
 
       {/* All Panjabi */}
       <section id="products" className="mx-auto mt-20 max-w-[1600px] px-[3vw]">
-        <div className="mb-7 text-center">
+        <AnimatedReveal className="mb-7 text-center">
           <h2 className="font-[family-name:var(--font-head)] text-[clamp(26px,4vw,38px)] font-bold">
             সব পাঞ্জাবি
           </h2>
@@ -72,18 +73,18 @@ async function HomeCatalogContent() {
               ফিল্টার ও সার্চ করুন →
             </Link>
           </p>
-        </div>
+        </AnimatedReveal>
 
-        <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-6">
+        <AnimatedStaggerGrid className="mx-auto grid max-w-[1240px] grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-6">
           {panjabis.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
-        </div>
+        </AnimatedStaggerGrid>
       </section>
 
       {/* Emirati Thobe */}
       <section id="thobe" className="mx-auto mt-24 max-w-[1600px] px-[3vw]">
-        <div className="mx-auto mb-7 max-w-[760px] px-4 text-center">
+        <AnimatedReveal className="mx-auto mb-7 max-w-[760px] px-4 text-center">
           <h2 className="flex flex-col items-center gap-0.5">
             <span className="font-[family-name:var(--font-head)] text-[clamp(26px,3.6vw,42px)] leading-[1.1] font-bold tracking-[0.02em] uppercase">
               Emirati Thobe
@@ -101,13 +102,13 @@ async function HomeCatalogContent() {
           <p className="mt-4 inline-block rounded-full border-2 border-[var(--peach-ink)] px-5 py-1.5 font-[family-name:var(--font-head)] text-[15px] font-bold tracking-[0.04em]">
             Now Available · আরও ডিজাইন আসছে
           </p>
-        </div>
+        </AnimatedReveal>
 
-        <div className="mx-auto grid max-w-[1100px] grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-5">
+        <AnimatedStaggerGrid className="mx-auto grid max-w-[1100px] grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-5">
           {thobes.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
-        </div>
+        </AnimatedStaggerGrid>
       </section>
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion, MotionConfig } from "motion/react";
 import { PackageCheck, Search } from "lucide-react";
 import type { OrderStatus } from "@/lib/config/business";
 import { formatBdtBn, toBnDigits } from "@/lib/money";
@@ -117,67 +118,87 @@ export function OrderTrackClient({
       </div>
 
       {order && (
-        <div className="mt-6 rounded-2xl border border-[#e3d9cc] bg-[var(--peach-surface)] p-6 shadow-xs md:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e3d9cc] pb-4">
-            <div className="flex items-center gap-2.5">
-              <PackageCheck className="h-6 w-6 text-[#b85a00]" />
+        <MotionConfig reducedMotion="user">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-6 rounded-2xl border border-[#e3d9cc] bg-[var(--peach-surface)] p-6 shadow-xs md:p-8"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e3d9cc] pb-4">
+              <div className="flex items-center gap-2.5">
+                <PackageCheck className="h-6 w-6 text-[#b85a00]" />
+                <div>
+                  <h2 className="font-[family-name:var(--font-head)] text-xl font-bold">
+                    অর্ডার #{order.orderNo}
+                  </h2>
+                  <p className="text-xs text-[var(--peach-muted)]">
+                    গ্রাহক: {order.customerName} · {order.district}
+                  </p>
+                </div>
+              </div>
+
+              <span className="rounded-full bg-[#1c1714] px-4 py-1.5 font-[family-name:var(--font-head)] text-xs font-bold text-white">
+                {STATUS_LABEL_BN[order.status]}
+              </span>
+            </div>
+
+            <div className="mt-5 grid gap-6 md:grid-cols-2">
               <div>
-                <h2 className="font-[family-name:var(--font-head)] text-xl font-bold">
-                  অর্ডার #{order.orderNo}
-                </h2>
-                <p className="text-xs text-[var(--peach-muted)]">
-                  গ্রাহক: {order.customerName} · {order.district}
-                </p>
+                <h3 className="mb-2.5 font-[family-name:var(--font-head)] text-sm font-bold uppercase">
+                  পণ্যের বিবরণ
+                </h3>
+                <ul className="grid list-none gap-2 rounded-xl border border-[#e3d9cc] bg-white p-4 text-sm">
+                  {order.items.map((item, idx) => (
+                    <li key={idx} className="flex justify-between gap-2">
+                      <span>
+                        {item.nameSnapshot} ({item.sizeSnapshot}) × {toBnDigits(item.qty)}
+                      </span>
+                      <span className="font-bold">{formatBdtBn(item.unitPrice * item.qty)}</span>
+                    </li>
+                  ))}
+                  <li className="flex justify-between border-t border-[#e3d9cc] pt-2 text-base font-bold">
+                    <span>মোট (COD)</span>
+                    <span>{formatBdtBn(order.total)}</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 className="mb-2.5 font-[family-name:var(--font-head)] text-sm font-bold uppercase">
+                  অর্ডার আপডেট টাইমলাইন
+                </h3>
+                <ol className="grid list-none gap-3 border-l-2 border-[var(--orange)] pl-4">
+                  {order.events.map((ev, idx) => {
+                    const isLatest = idx === order.events.length - 1;
+                    return (
+                      <motion.li
+                        key={idx}
+                        initial={{ opacity: 0, x: -8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.25, delay: idx * 0.06 }}
+                        className="relative text-sm"
+                      >
+                        <span
+                          className={`absolute top-1.5 -left-[21px] h-2.5 w-2.5 rounded-full bg-[var(--orange)] ${
+                            isLatest ? "ring-4 ring-[var(--orange)]/25" : ""
+                          }`}
+                        />
+                        <strong className="block font-[family-name:var(--font-head)]">
+                          {STATUS_LABEL_BN[ev.status]}
+                        </strong>
+                        {ev.note && <span className="block text-[var(--peach-muted)]">{ev.note}</span>}
+                        <small className="text-xs text-[#7a6f67]">
+                          {new Date(ev.createdAt).toLocaleString("bn-BD")}
+                        </small>
+                      </motion.li>
+                    );
+                  })}
+                </ol>
               </div>
             </div>
-
-            <span className="rounded-full bg-[#1c1714] px-4 py-1.5 font-[family-name:var(--font-head)] text-xs font-bold text-white">
-              {STATUS_LABEL_BN[order.status]}
-            </span>
-          </div>
-
-          <div className="mt-5 grid gap-6 md:grid-cols-2">
-            <div>
-              <h3 className="mb-2.5 font-[family-name:var(--font-head)] text-sm font-bold uppercase">
-                পণ্যের বিবরণ
-              </h3>
-              <ul className="grid list-none gap-2 rounded-xl border border-[#e3d9cc] bg-white p-4 text-sm">
-                {order.items.map((item, idx) => (
-                  <li key={idx} className="flex justify-between gap-2">
-                    <span>
-                      {item.nameSnapshot} ({item.sizeSnapshot}) × {toBnDigits(item.qty)}
-                    </span>
-                    <span className="font-bold">{formatBdtBn(item.unitPrice * item.qty)}</span>
-                  </li>
-                ))}
-                <li className="flex justify-between border-t border-[#e3d9cc] pt-2 text-base font-bold">
-                  <span>মোট (COD)</span>
-                  <span>{formatBdtBn(order.total)}</span>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="mb-2.5 font-[family-name:var(--font-head)] text-sm font-bold uppercase">
-                অর্ডার আপডেট টাইমলাইন
-              </h3>
-              <ol className="grid list-none gap-3 border-l-2 border-[var(--orange)] pl-4">
-                {order.events.map((ev, idx) => (
-                  <li key={idx} className="relative text-sm">
-                    <span className="absolute top-1.5 -left-[21px] h-2.5 w-2.5 rounded-full bg-[var(--orange)]" />
-                    <strong className="block font-[family-name:var(--font-head)]">
-                      {STATUS_LABEL_BN[ev.status]}
-                    </strong>
-                    {ev.note && <span className="block text-[var(--peach-muted)]">{ev.note}</span>}
-                    <small className="text-xs text-[#7a6f67]">
-                      {new Date(ev.createdAt).toLocaleString("bn-BD")}
-                    </small>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
-        </div>
+          </motion.div>
+        </MotionConfig>
       )}
     </div>
   );

@@ -144,8 +144,38 @@ body {
   }
 }
 
+@keyframes wa-pulse {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+.skx-wa-pulse {
+  animation: wa-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
 .skx-cart-bump {
   animation: cartbump 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
 }
 
 .skx-bzoom {
@@ -205,6 +235,7 @@ body {
   .skx-hanger:hover,
   .skx-hanger:focus-visible,
   .skx-hanger-intro,
+  .skx-wa-pulse,
   .skx-trust-card:hover .skx-trust-icon {
     animation: none !important;
     transition: none !important;

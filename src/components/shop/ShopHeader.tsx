@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, MotionConfig, useScroll, useSpring } from "motion/react";
 import { Phone, Search, ShoppingBag, User } from "lucide-react";
 import { STORE_INFO } from "@/lib/config/business";
 import { formatBdtBn } from "@/lib/money";
@@ -27,6 +28,13 @@ export function ShopHeader() {
 
   const searchRef = useRef<HTMLDivElement>(null);
   const accRef = useRef<HTMLDivElement>(null);
+
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 260,
+    damping: 32,
+    restDelta: 0.001,
+  });
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -124,42 +132,50 @@ export function ShopHeader() {
             </button>
           </form>
 
-          {searchOpen && (
-            <div className="absolute top-[calc(100%+8px)] left-0 z-50 max-h-[62vh] w-full overflow-auto rounded-xl border border-[#cfc6bf] bg-[#f7f3ef] p-1.5 text-[#1c1917] shadow-xl">
-              {searching && results.length === 0 ? (
-                <p className="p-3 text-sm text-[#5b534e]">খোঁজা হচ্ছে...</p>
-              ) : results.length === 0 ? (
-                <p className="p-3 text-sm text-[#5b534e]">
-                  কিছু পাওয়া যায়নি। অন্য নাম বা রং লিখে দেখুন।
-                </p>
-              ) : (
-                results.map((item) => (
-                  <Link
-                    key={item.id}
-                    href={`/products/${item.slug}`}
-                    onClick={() => setSearchOpen(false)}
-                    className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-[#e8e1db]"
-                  >
-                    <Image
-                      src={item.cardImageUrl}
-                      alt={item.nameBn}
-                      width={44}
-                      height={58}
-                      className="h-[58px] w-[44px] flex-none rounded object-cover object-top"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <strong className="block truncate font-[family-name:var(--font-head)] text-[15px] text-[#1c1917]">
-                        {item.nameBn}
-                      </strong>
-                      <small className="block truncate text-[13px] text-[#5b534e]">
-                        {formatBdtBn(item.price)} · {item.descriptionBn}
-                      </small>
-                    </span>
-                  </Link>
-                ))
-              )}
-            </div>
-          )}
+          <AnimatePresence>
+            {searchOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                transition={{ duration: 0.16, ease: "easeOut" }}
+                className="absolute top-[calc(100%+8px)] left-0 z-50 max-h-[62vh] w-full overflow-auto rounded-xl border border-[#cfc6bf] bg-[#f7f3ef] p-1.5 text-[#1c1917] shadow-xl"
+              >
+                {searching && results.length === 0 ? (
+                  <p className="p-3 text-sm text-[#5b534e]">খোঁজা হচ্ছে...</p>
+                ) : results.length === 0 ? (
+                  <p className="p-3 text-sm text-[#5b534e]">
+                    কিছু পাওয়া যায়নি। অন্য নাম বা রং লিখে দেখুন।
+                  </p>
+                ) : (
+                  results.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/products/${item.slug}`}
+                      onClick={() => setSearchOpen(false)}
+                      className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-[#e8e1db]"
+                    >
+                      <Image
+                        src={item.cardImageUrl}
+                        alt={item.nameBn}
+                        width={44}
+                        height={58}
+                        className="h-[58px] w-[44px] flex-none rounded object-cover object-top"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <strong className="block truncate font-[family-name:var(--font-head)] text-[15px] text-[#1c1917]">
+                          {item.nameBn}
+                        </strong>
+                        <small className="block truncate text-[13px] text-[#5b534e]">
+                          {formatBdtBn(item.price)} · {item.descriptionBn}
+                        </small>
+                      </span>
+                    </Link>
+                  ))
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="order-2 flex items-center gap-4 justify-self-end md:order-3 md:gap-6">
@@ -228,47 +244,55 @@ export function ShopHeader() {
               </span>
             </button>
 
-            {accOpen && (
-              <div className="absolute top-[calc(100%+10px)] right-0 z-50 min-w-[210px] rounded-xl border border-[#cfc6bf] bg-[#f7f3ef] p-1.5 text-[#1c1917] shadow-xl">
-                <Link
-                  href="/products"
-                  onClick={() => setAccOpen(false)}
-                  className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
+            <AnimatePresence>
+              {accOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                  transition={{ duration: 0.16, ease: "easeOut" }}
+                  className="absolute top-[calc(100%+10px)] right-0 z-50 min-w-[210px] rounded-xl border border-[#cfc6bf] bg-[#f7f3ef] p-1.5 text-[#1c1917] shadow-xl"
                 >
-                  সব পাঞ্জাবি ও থোব
-                </Link>
-                <Link
-                  href="/account"
-                  onClick={() => setAccOpen(false)}
-                  className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
-                >
-                  My Account
-                </Link>
-                <Link
-                  href="/track"
-                  onClick={() => setAccOpen(false)}
-                  className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
-                >
-                  Track Order (অর্ডার ট্র্যাক)
-                </Link>
-                <Link
-                  href="/checkout"
-                  onClick={() => setAccOpen(false)}
-                  className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
-                >
-                  চেকআউট
-                </Link>
-                <a
-                  href={`https://wa.me/${STORE_INFO.whatsappNumber}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setAccOpen(false)}
-                  className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
-                >
-                  WhatsApp Support
-                </a>
-              </div>
-            )}
+                  <Link
+                    href="/products"
+                    onClick={() => setAccOpen(false)}
+                    className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
+                  >
+                    সব পাঞ্জাবি ও থোব
+                  </Link>
+                  <Link
+                    href="/account"
+                    onClick={() => setAccOpen(false)}
+                    className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
+                  >
+                    My Account
+                  </Link>
+                  <Link
+                    href="/track"
+                    onClick={() => setAccOpen(false)}
+                    className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
+                  >
+                    Track Order (অর্ডার ট্র্যাক)
+                  </Link>
+                  <Link
+                    href="/checkout"
+                    onClick={() => setAccOpen(false)}
+                    className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
+                  >
+                    চেকআউট
+                  </Link>
+                  <a
+                    href={`https://wa.me/${STORE_INFO.whatsappNumber}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setAccOpen(false)}
+                    className="block rounded-md px-3.5 py-2.5 text-[15px] hover:bg-[#e8e1db]"
+                  >
+                    WhatsApp Support
+                  </a>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>
@@ -308,6 +332,13 @@ export function ShopHeader() {
           Contact
         </Link>
       </nav>
+      <MotionConfig reducedMotion="user">
+        <motion.div
+          aria-hidden="true"
+          style={{ scaleX: smoothProgress, originX: 0 }}
+          className="h-[2.5px] w-full bg-gradient-to-r from-[var(--orange)] via-[#ffb258] to-[var(--red)]"
+        />
+      </MotionConfig>
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </header>
   );

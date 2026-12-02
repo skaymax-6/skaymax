@@ -82,70 +82,77 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
                   </div>
                 ) : (
                   <ul className="grid list-none gap-3 p-0">
-                    {items.map((item) => (
-                      <li
-                        key={item.variantId}
-                        className="flex gap-3 rounded-xl border border-[#e3d9cc] bg-white p-3 shadow-xs"
-                      >
-                        <Image
-                          src={item.imageUrl}
-                          alt={item.nameBn}
-                          width={64}
-                          height={84}
-                          className="h-[84px] w-[64px] flex-none rounded object-cover object-top"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <Link
-                            href={`/products/${item.slug}`}
-                            onClick={onClose}
-                            className="block truncate font-[family-name:var(--font-head)] text-sm font-bold hover:text-[var(--orange)]"
-                          >
-                            {item.nameBn}
-                          </Link>
-                          <p className="text-xs text-[var(--peach-muted)]">
-                            সাইজ {item.size} · {formatBdtBn(item.unitPrice)}
-                          </p>
+                    <AnimatePresence initial={false}>
+                      {items.map((item) => (
+                        <motion.li
+                          key={item.variantId}
+                          layout
+                          initial={{ opacity: 0, x: 18 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: 24, height: 0, marginBottom: 0 }}
+                          transition={{ duration: 0.22, ease: "easeOut" }}
+                          className="flex gap-3 overflow-hidden rounded-xl border border-[#e3d9cc] bg-white p-3 shadow-xs"
+                        >
+                          <Image
+                            src={item.imageUrl}
+                            alt={item.nameBn}
+                            width={64}
+                            height={84}
+                            className="h-[84px] w-[64px] flex-none rounded object-cover object-top"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <Link
+                              href={`/products/${item.slug}`}
+                              onClick={onClose}
+                              className="block truncate font-[family-name:var(--font-head)] text-sm font-bold hover:text-[var(--orange)]"
+                            >
+                              {item.nameBn}
+                            </Link>
+                            <p className="text-xs text-[var(--peach-muted)]">
+                              সাইজ {item.size} · {formatBdtBn(item.unitPrice)}
+                            </p>
 
-                          <div className="mt-2.5 flex items-center justify-between">
-                            <div className="inline-flex items-center rounded-md border border-[#e3d9cc] bg-[#faf7f3]">
-                              <button
-                                type="button"
-                                aria-label="পরিমাণ কমান"
-                                onClick={() => updateQty(item.variantId, item.qty - 1)}
-                                className="grid h-7 w-7 cursor-pointer place-items-center hover:bg-black/5"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
-                              <span className="px-2.5 text-sm font-semibold">
-                                {toBnDigits(item.qty)}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label="পরিমাণ বাড়ান"
-                                onClick={() => updateQty(item.variantId, item.qty + 1)}
-                                className="grid h-7 w-7 cursor-pointer place-items-center hover:bg-black/5"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
+                            <div className="mt-2.5 flex items-center justify-between">
+                              <div className="inline-flex items-center rounded-md border border-[#e3d9cc] bg-[#faf7f3]">
+                                <button
+                                  type="button"
+                                  aria-label="পরিমাণ কমান"
+                                  onClick={() => updateQty(item.variantId, item.qty - 1)}
+                                  className="grid h-7 w-7 cursor-pointer place-items-center hover:bg-black/5"
+                                >
+                                  <Minus className="h-3.5 w-3.5" />
+                                </button>
+                                <span className="px-2.5 text-sm font-semibold">
+                                  {toBnDigits(item.qty)}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="পরিমাণ বাড়ান"
+                                  onClick={() => updateQty(item.variantId, item.qty + 1)}
+                                  className="grid h-7 w-7 cursor-pointer place-items-center hover:bg-black/5"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
 
-                            <div className="flex items-center gap-2">
-                              <span className="font-[family-name:var(--font-head)] text-sm font-bold">
-                                {formatBdtBn(item.unitPrice * item.qty)}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label="মুছুন"
-                                onClick={() => removeItem(item.variantId)}
-                                className="cursor-pointer p-1 text-[#c4201c] hover:opacity-75"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
+                              <div className="flex items-center gap-2">
+                                <span className="font-[family-name:var(--font-head)] text-sm font-bold">
+                                  {formatBdtBn(item.unitPrice * item.qty)}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="মুছুন"
+                                  onClick={() => removeItem(item.variantId)}
+                                  className="cursor-pointer p-1 text-[#c4201c] hover:opacity-75"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </li>
-                    ))}
+                        </motion.li>
+                      ))}
+                    </AnimatePresence>
                   </ul>
                 )}
               </div>

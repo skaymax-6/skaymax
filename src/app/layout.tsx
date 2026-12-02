@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Hind_Siliguri, Montserrat, Noto_Sans_Bengali } from "next/font/google";
+import { AnalyticsScripts } from "@/components/analytics/AnalyticsScripts";
 import "./globals.css";
 
 const montserrat = Montserrat({
@@ -23,13 +24,45 @@ const hindSiliguri = Hind_Siliguri({
   display: "swap",
 });
 
+const siteUrl = process.env.SITE_URL?.trim() || "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
     default: "SkayMax | প্রিমিয়াম পাঞ্জাবি ও ইমিরাতি থোব",
     template: "%s | SkayMax",
   },
   description:
     "SkayMax — বাংলাদেশে প্রিমিয়াম পাঞ্জাবি ও ইমিরাতি থোব। সারা দেশে দ্রুত ক্যাশ অন ডেলিভারি ও ৩ দিনে সাইজ বদলের সুবিধা।",
+  keywords: [
+    "SkayMax",
+    "পাঞ্জাবি",
+    "প্রিমিয়াম পাঞ্জাবি",
+    "ইমিরাতি থোব",
+    "Emirati Thobe",
+    "Bangladesh Panjabi",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "bn_BD",
+    siteName: "SkayMax",
+    title: "SkayMax | প্রিমিয়াম পাঞ্জাবি ও ইমিরাতি থোব",
+    description:
+      "কলার ও কাফে আলাদা টেক্সচারের কনট্রাস্ট। সারা বাংলাদেশে ক্যাশ অন ডেলিভারি।",
+    images: [
+      {
+        url: "/images/products/n1-full.webp",
+        width: 1000,
+        height: 1094,
+        alt: "SkayMax প্রিমিয়াম পাঞ্জাবি",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "SkayMax | প্রিমিয়াম পাঞ্জাবি ও ইমিরাতি থোব",
+    images: ["/images/products/n1-full.webp"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -38,7 +71,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="bn"
       className={`${montserrat.variable} ${notoSansBengali.variable} ${hindSiliguri.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <AnalyticsScripts />
+      </body>
     </html>
   );
 }

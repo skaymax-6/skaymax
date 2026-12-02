@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { motion, MotionConfig } from "motion/react";
 import { PRODUCT_SIZES } from "@/lib/config/business";
 import type { CatalogProductDto } from "@/features/catalog/types";
 import { ProductCard } from "./ProductCard";
@@ -214,11 +215,21 @@ export function CatalogExplorer({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <MotionConfig reducedMotion="user">
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {products.map((product, idx) => (
+              <motion.div
+                key={product.id}
+                layout
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, delay: Math.min(idx * 0.03, 0.24), ease: "easeOut" }}
+              >
+                <ProductCard product={product} />
+              </motion.div>
+            ))}
+          </div>
+        </MotionConfig>
       )}
     </div>
   );

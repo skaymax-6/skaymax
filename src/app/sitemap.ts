@@ -1,0 +1,55 @@
+import type { MetadataRoute } from "next";
+import { eq } from "drizzle-orm";
+import { db, products } from "@/server/db";
+import referenceCatalog from "@/server/db/reference-catalog.json";
+
+export function getSiteUrl(): string {
+  const raw = process.env.SITE_URL?.trim();
+  if (!raw) return "http://localhost:3000";
+  return raw.replace(/\/+$/, "");
+}
+
+export function buildStaticSitemapPaths(): string[] {
+  return [
+    "/",
+    "/products",
+    "/about",
+    "/contact",
+    "/refund-policy",
+    "/privacy-policy",
+    "/terms",
+    "/track",
+  ];
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = getSiteUrl();
+  const now = new Date();
+
+  const staticEntries: MetadataRoute.Sitemap = buildStaticSitemapPaths().map((route) => ({
+    url: `${baseUrl}${route}`,
+    lastModified: now,
+    changeFrequency: route === "/" || route === "/products" ? "daily" : "monthly",
+    priority: route === "/" ? 1 : route === "/products" ? 0.9 : 0.6,
+  }));
+
+  let productSlugs: string[] = [];
+  try {
+    const rows = await db
+      .select({ slug: products.slug })
+      .from(products)
+      .where(eq(products.isActive, true));
+    productSlugs = rows.map((r) => r.slug);
+  } catch {
+    productSlugs = referenceCatalog.products.map((p) => p.slug);
+  }
+
+  const productEntries: MetadataRoute.Sitemap = productSlugs.map((slug) => ({
+    url: `${baseUrl}/products/${slug}`,
+    lastModified: now,
+    changeFrequency: "weekly",
+    priority: 0.8,
+  }));
+
+  return [...staticEntries, ...productEntries];
+}

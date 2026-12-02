@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { motion, MotionConfig } from "motion/react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { toBnDigits } from "@/lib/money";
 import type { CatalogProductDto } from "@/features/catalog/types";
 
 interface HeroBannerSliderProps {
@@ -41,13 +42,14 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
         aria-roledescription="carousel"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
-        className="relative h-[490px] overflow-hidden bg-[radial-gradient(560px_420px_at_76%_52%,rgba(255,255,255,0.88),transparent_70%),linear-gradient(135deg,#fcefe2,#f0d6bf)] text-[#141414] sm:h-[460px] md:h-[480px]"
+        className="relative h-[500px] overflow-hidden bg-[radial-gradient(560px_420px_at_76%_52%,rgba(255,255,255,0.88),transparent_70%),linear-gradient(135deg,#fcefe2,#f0d6bf)] text-[#141414] sm:h-[470px] md:h-[490px]"
       >
-        <div className="relative z-10 mx-auto flex h-full max-w-[1240px] flex-col justify-start px-[5vw] pt-8 md:justify-center md:pt-0">
+        <div className="relative z-10 mx-auto flex h-full max-w-[1240px] flex-col justify-start px-[5vw] pt-7 md:justify-center md:pt-0">
           <div className="max-w-full md:max-w-[min(480px,44%)]">
             <p className="skx-brise-1 mb-2.5 flex items-center font-[family-name:var(--font-head)] text-[14px] font-bold tracking-[0.06em] text-[#c25e00]">
               <span className="mr-2.5 inline-block h-[2px] w-7 bg-[#c25e00]" aria-hidden="true" />
-              নতুন কালেকশন
+              নতুন কালেকশন · {toBnDigits(String(activeIndex + 1).padStart(2, "0"))}/
+              {toBnDigits(String(count).padStart(2, "0"))}
             </p>
             <h1 className="skx-brise-2 mb-3 font-[family-name:var(--font-head)] text-[28px] leading-[1.22] font-bold text-[#141414] md:text-[clamp(30px,4vw,50px)]">
               প্রতিদিনের স্টাইল,
@@ -60,17 +62,28 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
             <div className="skx-brise-4 flex flex-wrap items-center gap-3">
               <Link
                 href="/products"
-                className="inline-block rounded-md border-b-4 border-[var(--orange)] bg-[#141414] px-7 py-3.5 font-[family-name:var(--font-head)] text-base font-bold text-white transition-colors hover:bg-[var(--red)]"
+                className="inline-block rounded-md border-b-4 border-[var(--orange)] bg-[#141414] px-7 py-3.5 font-[family-name:var(--font-head)] text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--red)] active:scale-[0.98]"
               >
                 সব পাঞ্জাবি দেখুন
               </Link>
               {current && (
-                <Link
-                  href={`/products/${current.slug}`}
-                  className="hidden rounded-md border border-[#141414]/25 bg-white/75 px-4 py-3 font-[family-name:var(--font-head)] text-sm font-semibold text-[#141414] backdrop-blur-sm transition-colors hover:bg-white sm:inline-block"
-                >
-                  {current.nameBn} →
-                </Link>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={current.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22, ease: "easeOut" }}
+                    className="hidden sm:block"
+                  >
+                    <Link
+                      href={`/products/${current.slug}`}
+                      className="inline-block rounded-md border border-[#141414]/25 bg-white/80 px-4 py-3 font-[family-name:var(--font-head)] text-sm font-semibold text-[#141414] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-white"
+                    >
+                      {current.nameBn} →
+                    </Link>
+                  </motion.div>
+                </AnimatePresence>
               )}
             </div>
           </div>
@@ -80,7 +93,7 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
           type="button"
           onClick={prevSlide}
           aria-label="আগের স্লাইড"
-          className="absolute bottom-3.5 left-3.5 z-30 hidden h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/80 text-[#141414] shadow-md transition-colors hover:bg-white md:grid"
+          className="absolute bottom-3.5 left-3.5 z-30 hidden h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/85 text-[#141414] shadow-md transition-all duration-200 hover:scale-105 hover:bg-white active:scale-95 md:grid"
         >
           <ChevronLeft className="h-6 w-6" />
         </button>
@@ -88,13 +101,22 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
           type="button"
           onClick={nextSlide}
           aria-label="পরের স্লাইড"
-          className="absolute right-3.5 bottom-3.5 z-30 hidden h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/80 text-[#141414] shadow-md transition-colors hover:bg-white md:grid"
+          className="absolute right-3.5 bottom-3.5 z-30 hidden h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/85 text-[#141414] shadow-md transition-all duration-200 hover:scale-105 hover:bg-white active:scale-95 md:grid"
         >
           <ChevronRight className="h-6 w-6" />
         </button>
 
-        {/* Fanned interactive photo cards matching reference .btrio */}
-        <div className="absolute bottom-10 left-1/2 z-20 h-[44%] w-[94vw] -translate-x-1/2 md:top-1/2 md:right-[max(3vw,calc((100vw-1320px)/2))] md:bottom-auto md:left-auto md:h-[min(92%,440px)] md:w-[min(50%,680px)] md:translate-x-0 md:-translate-y-1/2">
+        {/* Fanned interactive photo cards with swipe gesture */}
+        <motion.div
+          drag="x"
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={0.18}
+          onDragEnd={(_, info) => {
+            if (info.offset.x < -45) nextSlide();
+            else if (info.offset.x > 45) prevSlide();
+          }}
+          className="absolute bottom-10 left-1/2 z-20 h-[44%] w-[94vw] -translate-x-1/2 touch-pan-y md:top-1/2 md:right-[max(3vw,calc((100vw-1320px)/2))] md:bottom-auto md:left-auto md:h-[min(92%,440px)] md:w-[min(50%,680px)] md:translate-x-0 md:-translate-y-1/2"
+        >
           {slides.map((slide, idx) => {
             let offset = idx - activeIndex;
             if (offset > count / 2) offset -= count;
@@ -112,13 +134,15 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
                 onClick={() => setActiveIndex(idx)}
                 animate={{
                   x: `${translateX}%`,
-                  y: "-50%",
-                  scale: isCurrent ? 1 : 0.9,
-                  opacity: abs > 2 ? 0.45 : 1,
+                  y: `${-50 + abs * 2.5}%`,
+                  scale: isCurrent ? 1 : Math.max(0.84, 0.91 - abs * 0.03),
+                  rotate: isCurrent ? 0 : offset * 2.4,
+                  opacity: abs > 2 ? 0.4 : 1,
                 }}
+                whileHover={{ scale: isCurrent ? 1.02 : 0.94 }}
                 transition={{
                   type: "spring",
-                  stiffness: 220,
+                  stiffness: 240,
                   damping: 26,
                 }}
                 style={{ zIndex: isCurrent ? 40 : 20 - abs }}
@@ -141,7 +165,7 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
               </motion.button>
             );
           })}
-        </div>
+        </motion.div>
 
         {/* Progress dots */}
         <div className="absolute right-0 bottom-3.5 left-0 z-30 flex justify-center gap-2">

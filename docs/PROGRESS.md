@@ -51,4 +51,15 @@
 - [x] Implemented signature-verified `POST /api/webhooks/[provider]` (`src/server/services/webhook.ts`) for courier status updates.
 - [x] Built `/account` page (`src/app/(shop)/account/page.tsx`, `src/components/shop/AccountClient.tsx`) showing guest-checkout guidance while OTP is disabled.
 - [x] Added Phase 5 unit tests (`tests/unit/otp-sms-webhook.test.ts`).
-- [ ] Run Phase 5 type check, lint, unit tests, and production build.
+- [x] Ran Phase 5 `typecheck`, `lint`, `test:run` (7 files / 24 tests), and `build` cleanly (31 routes).
+- [ ] Live Redis OTP, PostgreSQL `/api/me/orders`, BullMQ worker execution, and webhook delivery tests — pending Docker Desktop Postgres + Redis running on host.
+
+## Phase 6 — Animation Polish, SEO & Analytics
+
+- [x] Lazy-loaded GSAP ScrollTrigger fabric close-up story scene (`src/components/shop/FabricStoryScene.tsx`), loaded via `IntersectionObserver` + `next/dynamic` (`ssr: false`), respecting `prefers-reduced-motion` and animating `transform`/`opacity` only.
+- [x] Added fly-to-cart motion pulse (`ProductDetailClient.tsx`), View Transitions CSS polish (`globals.css`), and Next Image AVIF/WebP priority (`next.config.ts`).
+- [x] Added SEO routes (`src/app/sitemap.ts`, `src/app/robots.ts`) and Open Graph / Twitter metadata (`src/app/layout.tsx`).
+- [x] Added GA4 & Meta Pixel scripts (`src/components/analytics/AnalyticsScripts.tsx`) and commerce event helpers (`src/lib/analytics/events.ts`).
+- [x] Added Phase 6 unit tests (`tests/unit/seo-analytics.test.ts`).
+- [x] Ran Phase 6 `typecheck`, `lint`, `test:run` (8 files / 27 tests), and `build` cleanly (33 routes, including `/robots.txt` and `/sitemap.xml`).
+- [ ] Phase 6 untested live items (deferred to live Docker / Phase 7 E2E): browser GSAP ScrollTrigger scroll behavior, live GA4 / Meta Pixel firing with real IDs, and DB-backed `/sitemap.xml` product URLs against a running Postgres instance.

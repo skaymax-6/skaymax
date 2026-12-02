@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion, MotionConfig } from "motion/react";
+import { trackInitiateCheckout, trackPurchase } from "@/lib/analytics/events";
 import {
   BD_DISTRICTS,
   isDhakaDistrict,
@@ -56,6 +57,15 @@ export function CheckoutClient({ deliveryFees }: CheckoutClientProps) {
     ? STORE_INFO.deliveryEtaDhakaBn
     : STORE_INFO.deliveryEtaOutsideBn;
 
+  useEffect(() => {
+    if (items.length > 0 && !completedOrder) {
+      const qty = items.reduce((s, i) => s + i.qty, 0);
+      trackInitiateCheckout(estimatedTotal, qty);
+    }
+    // Track checkout start once per cart mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (submitting || items.length === 0) return;
@@ -84,6 +94,7 @@ export function CheckoutClient({ deliveryFees }: CheckoutClientProps) {
       }
 
       setCompletedOrder(data.order);
+      trackPurchase(data.order.orderNo, data.order.total);
       clearCart();
     } catch {
       setError("নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।");

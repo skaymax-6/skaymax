@@ -3,8 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ViewTransition, useState } from "react";
+import { ViewTransition, useEffect, useState } from "react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { Check, Ruler, ShoppingBag, Truck, ZoomIn } from "lucide-react";
+import { trackAddToCart, trackViewContent } from "@/lib/analytics/events";
 import { STORE_INFO, type ProductSize } from "@/lib/config/business";
 import { formatBdtBn, toBnDigits } from "@/lib/money";
 import { useCartStore } from "@/features/cart/store";
@@ -33,6 +35,16 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
   const [zoomOrigin, setZoomOrigin] = useState("50% 35%");
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [addedBanner, setAddedBanner] = useState(false);
+  const [flyKey, setFlyKey] = useState(0);
+
+  useEffect(() => {
+    trackViewContent({
+      id: product.id,
+      name: product.nameBn,
+      price: product.price,
+      category: product.categoryNameBn,
+    });
+  }, [product.id, product.nameBn, product.price, product.categoryNameBn]);
 
   const gallery = [
     { url: product.fullImageUrl, alt: `${product.nameBn} বিস্তারিত ছবি` },
@@ -52,6 +64,7 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
 
   function handleAddToCart() {
     if (!selectedVariant || selectedVariant.stock <= 0) return;
+    const addQty = Math.min(qty, selectedVariant.stock);
     addItem({
       variantId: selectedVariant.id,
       productId: product.id,
@@ -59,9 +72,16 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
       nameBn: product.nameBn,
       size: selectedVariant.size,
       unitPrice: product.price,
-      qty: Math.min(qty, selectedVariant.stock),
+      qty: addQty,
       imageUrl: product.cardImageUrl,
     });
+    trackAddToCart({
+      id: product.id,
+      name: product.nameBn,
+      price: product.price,
+      qty: addQty,
+    });
+    setFlyKey((k) => k + 1);
     setAddedBanner(true);
     window.setTimeout(() => setAddedBanner(false), 2600);
   }
@@ -105,6 +125,29 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
               <ZoomIn className="h-3.5 w-3.5" />
               {zoomed ? "জুম চালু (বন্ধ করতে ক্লিক)" : "জুম করতে ক্লিক করুন"}
             </span>
+
+            <MotionConfig reducedMotion="user">
+              <AnimatePresence>
+                {flyKey > 0 && (
+                  <motion.div
+                    key={flyKey}
+                    initial={{ opacity: 0.95, scale: 0.9, x: 0, y: 0 }}
+                    animate={{ opacity: 0, scale: 0.25, x: 220, y: -220 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                    className="pointer-events-none absolute top-1/2 left-1/2 z-20 h-20 w-16 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border-2 border-[var(--orange)] shadow-xl"
+                  >
+                    <Image
+                      src={product.cardImageUrl}
+                      alt=""
+                      width={64}
+                      height={80}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </MotionConfig>
           </div>
 
           <div className="mt-3 flex gap-3">
