@@ -127,10 +127,15 @@ export function HomeEditorialSections() {
             { icon: "🚚", bg: "bg-[#dbe9f7]", title: "সারা বাংলাদেশে", sub: "দ্রুত ডেলিভারি" },
             { icon: "💵", bg: "bg-[#fbe2c8]", title: "ক্যাশ অন ডেলিভারি", sub: "পণ্য দেখে পেমেন্ট" },
             { icon: "🎧", bg: "bg-[#d6eee7]", title: "কাস্টমার সাপোর্ট", sub: "সবসময় পাশে আছি" },
-          ].map((card) => (
-            <div
+          ].map((card, idx) => (
+            <motion.div
               key={card.title}
-              className="skx-trust-card flex flex-col items-center rounded-[10px] border border-[#f1d9c4] bg-white px-3.5 py-5 text-center transition-transform duration-200 hover:-translate-y-1.5 hover:shadow-lg"
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.36, delay: idx * 0.06, ease: "easeOut" }}
+              whileHover={{ y: -5 }}
+              className="skx-trust-card flex flex-col items-center rounded-[10px] border border-[#f1d9c4] bg-white px-3.5 py-5 text-center shadow-xs transition-shadow duration-200 hover:shadow-lg"
             >
               <span
                 className={`skx-trust-icon mb-2 grid h-10 w-10 place-items-center rounded-full text-xl ${card.bg}`}
@@ -141,7 +146,7 @@ export function HomeEditorialSections() {
                 {card.title}
               </strong>
               <span className="text-sm text-[#5a4a3e]">{card.sub}</span>
-            </div>
+            </motion.div>
           ))}
         </div>
       </motion.section>

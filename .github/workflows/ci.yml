@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: skaymax
+          POSTGRES_PASSWORD: skaymax_ci_password
+          POSTGRES_DB: skaymax
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://skaymax:skaymax_ci_password@127.0.0.1:5432/skaymax
+      REDIS_URL: redis://127.0.0.1:6379
+      AUTH_SECRET: ci-test-auth-secret-minimum-32-chars
+      SITE_URL: http://127.0.0.1:3000
+      ENABLE_PHONE_OTP: "false"
+      SMS_PROVIDER: console
+      RUN_DB_TESTS: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run test:run
+      - run: npm run build

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ViewTransition, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
 import { formatBdtBn } from "@/lib/money";
 import type { CatalogProductDto } from "@/features/catalog/types";
@@ -171,78 +172,99 @@ export function HangerRailSection({ products }: HangerRailSectionProps) {
       </section>
 
       {/* Inline Detail Preview (matches #detail in reference) */}
-      <section
-        id="detail"
-        aria-live="polite"
-        className="mx-auto grid max-w-[1040px] scroll-mt-24 grid-cols-1 items-center gap-8 px-[5vw] pt-4 md:grid-cols-[minmax(0,400px)_1fr] md:gap-12"
-      >
-        <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-xl bg-white shadow-[0_14px_30px_-12px_rgba(0,0,0,0.35)] md:max-w-none">
-          <ViewTransition name={`product-${activeProduct.slug}`}>
-            <Image
-              src={activeProduct.fullImageUrl}
-              alt={`${activeProduct.nameBn} পাঞ্জাবির বিস্তারিত`}
-              width={1000}
-              height={1200}
-              className="aspect-[1145/1374] w-full object-contain"
-            />
-          </ViewTransition>
-        </div>
-
-        <div className="text-center md:text-left">
-          <h2 className="font-[family-name:var(--font-head)] text-[clamp(24px,3vw,32px)] font-bold">
-            {activeProduct.nameBn}
-          </h2>
-          <div className="mt-1 mb-5 font-[family-name:var(--font-head)] text-lg font-medium text-[var(--peach-muted)]">
-            {formatBdtBn(activeProduct.price)} · {activeProduct.descriptionBn}
+      <MotionConfig reducedMotion="user">
+        <section
+          id="detail"
+          aria-live="polite"
+          className="mx-auto grid max-w-[1040px] scroll-mt-24 grid-cols-1 items-center gap-8 px-[5vw] pt-4 md:grid-cols-[minmax(0,400px)_1fr] md:gap-12"
+        >
+          <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-xl bg-white shadow-[0_14px_30px_-12px_rgba(0,0,0,0.35)] md:max-w-none">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeProduct.id}
+                initial={{ opacity: 0.4, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0.4, scale: 0.98 }}
+                transition={{ duration: 0.22, ease: "easeOut" }}
+              >
+                <ViewTransition name={`product-${activeProduct.slug}`}>
+                  <Image
+                    src={activeProduct.fullImageUrl}
+                    alt={`${activeProduct.nameBn} পাঞ্জাবির বিস্তারিত`}
+                    width={1000}
+                    height={1200}
+                    className="aspect-[1145/1374] w-full object-contain"
+                  />
+                </ViewTransition>
+              </motion.div>
+            </AnimatePresence>
           </div>
 
-          <div
-            role="group"
-            aria-label="সাইজ"
-            className="mb-5 flex justify-center gap-2.5 md:justify-start"
-          >
-            {PRODUCT_SIZES.map((sz) => {
-              const variant = activeProduct.variants.find((v) => v.size === sz);
-              const out = !variant || variant.stock <= 0;
-              const pressed = selectedSize === sz;
-              return (
-                <button
-                  key={sz}
-                  type="button"
-                  disabled={out}
-                  aria-pressed={pressed}
-                  onClick={() => setSelectedSize(sz)}
-                  className={`grid h-11 min-w-12 cursor-pointer place-items-center rounded-md border px-3 font-[family-name:var(--font-head)] text-[15px] font-medium transition-colors ${
-                    out
-                      ? "cursor-not-allowed border-[var(--peach-line)] bg-[var(--peach-surface)] opacity-40 line-through"
-                      : pressed
-                        ? "border-[#1c1714] bg-[#1c1714] text-white"
-                        : "border-[var(--peach-line)] bg-white text-[#1c1714] hover:border-[var(--orange)]"
-                  }`}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeProduct.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="text-center md:text-left"
+            >
+              <h2 className="font-[family-name:var(--font-head)] text-[clamp(24px,3vw,32px)] font-bold">
+                {activeProduct.nameBn}
+              </h2>
+              <div className="mt-1 mb-5 font-[family-name:var(--font-head)] text-lg font-medium text-[var(--peach-muted)]">
+                {formatBdtBn(activeProduct.price)} · {activeProduct.descriptionBn}
+              </div>
+
+              <div
+                role="group"
+                aria-label="সাইজ"
+                className="mb-5 flex justify-center gap-2.5 md:justify-start"
+              >
+                {PRODUCT_SIZES.map((sz) => {
+                  const variant = activeProduct.variants.find((v) => v.size === sz);
+                  const out = !variant || variant.stock <= 0;
+                  const pressed = selectedSize === sz;
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      disabled={out}
+                      aria-pressed={pressed}
+                      onClick={() => setSelectedSize(sz)}
+                      className={`grid h-11 min-w-12 cursor-pointer place-items-center rounded-md border px-3 font-[family-name:var(--font-head)] text-[15px] font-medium transition-all duration-150 active:scale-95 ${
+                        out
+                          ? "cursor-not-allowed border-[var(--peach-line)] bg-[var(--peach-surface)] opacity-40 line-through"
+                          : pressed
+                            ? "border-[#1c1714] bg-[#1c1714] text-white"
+                            : "border-[var(--peach-line)] bg-white text-[#1c1714] hover:border-[var(--orange)]"
+                      }`}
+                    >
+                      {sz}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-col items-center gap-3 md:items-start">
+                <Link
+                  href={`/products/${activeProduct.slug}?size=${selectedSize}`}
+                  className="inline-block rounded-md border-b-4 border-[var(--orange)] bg-[#1c1714] px-8 py-3.5 font-[family-name:var(--font-head)] text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--red)] active:scale-[0.98]"
                 >
-                  {sz}
+                  {activeProduct.inStock ? "বিস্তারিত দেখুন ও অর্ডার করুন" : "বিস্তারিত দেখুন (স্টকে নেই)"}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSizeGuideOpen(true)}
+                  className="cursor-pointer py-1 text-[15px] font-semibold text-[#c4201c] underline"
+                >
+                  সাইজ গাইড
                 </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-col items-center gap-3 md:items-start">
-            <Link
-              href={`/products/${activeProduct.slug}?size=${selectedSize}`}
-              className="inline-block rounded-md border-b-4 border-[var(--orange)] bg-[#1c1714] px-8 py-3.5 font-[family-name:var(--font-head)] text-base font-bold text-white transition-colors hover:bg-[var(--red)]"
-            >
-              {activeProduct.inStock ? "বিস্তারিত দেখুন ও অর্ডার করুন" : "বিস্তারিত দেখুন (স্টকে নেই)"}
-            </Link>
-            <button
-              type="button"
-              onClick={() => setSizeGuideOpen(true)}
-              className="cursor-pointer py-1 text-[15px] font-semibold text-[#c4201c] underline"
-            >
-              সাইজ গাইড
-            </button>
-          </div>
-        </div>
-      </section>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </section>
+      </MotionConfig>
 
       <SizeGuideDialog open={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
     </>

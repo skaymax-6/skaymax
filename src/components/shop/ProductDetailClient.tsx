@@ -320,20 +320,26 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
             </button>
           </div>
 
-          {addedBanner && (
-            <div
-              role="status"
-              className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-[#25d366] bg-[#e9f9ef] px-4 py-3 text-sm font-semibold text-[#0d4d24]"
-            >
-              <span className="flex items-center gap-2">
-                <Check className="h-4 w-4" />
-                {product.nameBn} (সাইজ {selectedSize}) কার্টে যোগ হয়েছে।
-              </span>
-              <Link href="/checkout" className="underline">
-                চেকআউট করুন →
-              </Link>
-            </div>
-          )}
+          <AnimatePresence>
+            {addedBanner && (
+              <motion.div
+                role="status"
+                initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                transition={{ duration: 0.22, ease: "easeOut" }}
+                className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-[#25d366] bg-[#e9f9ef] px-4 py-3 text-sm font-semibold text-[#0d4d24]"
+              >
+                <span className="flex items-center gap-2">
+                  <Check className="h-4 w-4" />
+                  {product.nameBn} (সাইজ {selectedSize}) কার্টে যোগ হয়েছে।
+                </span>
+                <Link href="/checkout" className="underline">
+                  চেকআউট করুন →
+                </Link>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Delivery & Exchange Facts */}
           <div className="mt-6 grid gap-2.5 border-t border-[#e3d9cc] pt-5 text-sm text-[var(--peach-muted)]">
