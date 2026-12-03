@@ -28,7 +28,7 @@ cp .env.production.example .env
 nano .env
 ```
 অবশ্যই নিচের মানগুলো সঠিকভাবে বসাবেন:
-- `SITE_URL=https://yourdomain.com`
+- `SITE_URL=https://skaymax.com`
 - `POSTGRES_PASSWORD` এবং `DATABASE_URL`
 - `REDIS_URL=redis://127.0.0.1:6379/1` (যদি Redis পাসওয়ার্ড দেওয়া থাকে: `redis://:YOUR_REDIS_PASS@127.0.0.1:6379/1`)
 - `AUTH_SECRET` (`openssl rand -base64 32` দিয়ে জেনারেট করুন)
@@ -58,12 +58,12 @@ sudo cp deploy/nginx-skaymax.conf /etc/nginx/sites-available/skaymax.conf
 sudo nano /etc/nginx/sites-available/skaymax.conf
 sudo ln -s /etc/nginx/sites-available/skaymax.conf /etc/nginx/sites-enabled/skaymax.conf
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com
+sudo certbot --nginx -d skaymax.com -d www.skaymax.com
 ```
 
 ### ধাপ ৬ — হেলথ চেক ও অ্যাডমিন অ্যাকাউন্ট তৈরি
-1. ব্রাউজার বা `curl`-এ দেখুন: `https://yourdomain.com/api/health` (`status: "ok"`, `postgres: "ok"`, `redis: "ok"`)।
-2. `https://yourdomain.com/admin`-এ গিয়ে **`নতুন রেজিস্টার`** ট্যাবে আপনার `.env`-এর `ADMIN_MASTER_KEY` দিয়ে প্রথম অ্যাডমিন অ্যাকাউন্ট তৈরি করুন।
+1. ব্রাউজার বা `curl`-এ দেখুন: `https://skaymax.com/api/health` (`status: "ok"`, `postgres: "ok"`, `redis: "ok"`)।
+2. `https://skaymax.com/admin`-এ গিয়ে **`নতুন রেজিস্টার`** ট্যাবে আপনার `.env`-এর `ADMIN_MASTER_KEY` দিয়ে প্রথম অ্যাডমিন অ্যাকাউন্ট তৈরি করুন।
 
 ---
 

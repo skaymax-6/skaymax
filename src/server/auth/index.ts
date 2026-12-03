@@ -5,15 +5,29 @@ import { twoFactor } from "better-auth/plugins";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 
+function buildTrustedOrigins(siteUrl: string, isHttps: boolean): string[] {
+  const origins = new Set<string>([siteUrl]);
+  try {
+    const parsed = new URL(siteUrl);
+    if (parsed.hostname.startsWith("www.")) {
+      origins.add(`${parsed.protocol}//${parsed.hostname.slice(4)}${parsed.port ? `:${parsed.port}` : ""}`);
+    } else if (!parsed.hostname.includes("localhost") && !parsed.hostname.startsWith("127.")) {
+      origins.add(`${parsed.protocol}//www.${parsed.hostname}${parsed.port ? `:${parsed.port}` : ""}`);
+    }
+  } catch {
+    // Ignore malformed SITE_URL
+  }
+  if (!isHttps) {
+    origins.add("http://localhost:3000");
+    origins.add("http://127.0.0.1:3000");
+  }
+  return Array.from(origins);
+}
+
 function createAuth() {
   const siteUrl = process.env.SITE_URL?.trim() || "http://localhost:3000";
   const isHttps = siteUrl.startsWith("https://");
-  const trustedOrigins = Array.from(
-    new Set([
-      siteUrl,
-      ...(isHttps ? [] : ["http://localhost:3000", "http://127.0.0.1:3000"]),
-    ])
-  );
+  const trustedOrigins = buildTrustedOrigins(siteUrl, isHttps);
 
   return betterAuth({
     appName: "SkayMax",

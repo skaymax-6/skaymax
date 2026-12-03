@@ -65,7 +65,13 @@ export function verifySameOriginRequest(request: Request): boolean {
   const siteUrl = process.env.SITE_URL?.trim();
   if (siteUrl) {
     try {
-      allowedOrigins.add(new URL(siteUrl).origin);
+      const parsed = new URL(siteUrl);
+      allowedOrigins.add(parsed.origin);
+      if (parsed.hostname.startsWith("www.")) {
+        allowedOrigins.add(`${parsed.protocol}//${parsed.hostname.slice(4)}${parsed.port ? `:${parsed.port}` : ""}`);
+      } else if (!parsed.hostname.includes("localhost") && !parsed.hostname.startsWith("127.")) {
+        allowedOrigins.add(`${parsed.protocol}//www.${parsed.hostname}${parsed.port ? `:${parsed.port}` : ""}`);
+      }
     } catch {
       // Ignore malformed env
     }
