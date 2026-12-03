@@ -17,8 +17,8 @@ async function CheckoutServerContent() {
 
 export default function CheckoutPage() {
   return (
-    <main className="mx-auto max-w-[1120px] px-[4vw] py-10">
-      <Suspense fallback={<div className="h-[420px] animate-pulse rounded-2xl bg-[#f0e5d8]" />}>
+    <main className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 lg:px-8">
+      <Suspense fallback={<div className="h-[460px] animate-pulse bg-[#ece3d8]" />}>
         <CheckoutServerContent />
       </Suspense>
     </main>

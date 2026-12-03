@@ -1,9 +1,10 @@
 import "dotenv/config";
 import { Worker } from "bullmq";
 import { QUEUE_NAMES, type NotificationJobPayload } from "../src/server/queue";
-import { getRedis } from "../src/server/redis";
+import { getRedis, getRedisKeyPrefix } from "../src/server/redis";
 import { getSmsProvider } from "../src/server/services/sms";
 import { formatBdtBn } from "../src/lib/money";
+import { sendMetaCapiPurchase } from "../src/lib/analytics/capi";
 
 export function startNotificationWorker() {
   const sms = getSmsProvider();
@@ -21,6 +22,18 @@ export function startNotificationWorker() {
           to: data.phone,
           body: `SkayMax লগইন কোড: ${data.code} (৫ মিনিটের মধ্যে ব্যবহার করুন)।`,
         });
+      } else if (data.type === "stock_restocked_sms") {
+        await sms.send({
+          to: data.phone,
+          body: `SkayMax: আপনার পছন্দের "${data.productNameBn}" (সাইজ ${data.size}) এখন আবার স্টকে এসেছে! দ্রুত অর্ডার করুন।`,
+        });
+      } else if (data.type === "meta_capi_purchase") {
+        await sendMetaCapiPurchase({
+          orderId: data.orderId,
+          orderNo: data.orderNo,
+          phone: data.phone,
+          totalBdt: data.total,
+        });
       } else if (data.type === "admin_new_order_alert") {
         console.info(
           `[Worker:admin-alert] order=#${data.orderNo} total=${data.total} district=${data.district}`
@@ -29,6 +42,7 @@ export function startNotificationWorker() {
     },
     {
       connection: getRedis(),
+      prefix: `${getRedisKeyPrefix()}:bull`,
       concurrency: 5,
     }
   );

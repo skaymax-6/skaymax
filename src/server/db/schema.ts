@@ -102,6 +102,9 @@ export const twoFactors = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     secret: text("secret").notNull(),
     backupCodes: text("backup_codes").notNull(),
+    verified: boolean("verified").notNull().default(true),
+    failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -144,6 +147,9 @@ export const products = pgTable(
     price: integer("price").notNull(),
     colorTags: text("color_tags").array().notNull().default(sql`'{}'::text[]`),
     searchKeywords: text("search_keywords").notNull().default(""),
+    isNewArrival: boolean("is_new_arrival").notNull().default(true),
+    isFeatured: boolean("is_featured").notNull().default(false),
+    showInHero: boolean("show_in_hero").notNull().default(true),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -203,6 +209,11 @@ export const orders = pgTable(
     deliveryFee: integer("delivery_fee").notNull(),
     total: integer("total").notNull(),
     idempotencyKey: uuid("idempotency_key").notNull().unique(),
+    courierProvider: text("courier_provider"),
+    courierConsignmentId: text("courier_consignment_id"),
+    courierTrackingCode: text("courier_tracking_code"),
+    courierStatus: text("courier_status"),
+    courierAssignedAt: timestamp("courier_assigned_at", { withTimezone: true }),
     restockedAt: timestamp("restocked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -245,4 +256,27 @@ export const orderEvents = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("order_events_order_id_idx").on(table.orderId)]
+);
+
+export const stockAlerts = pgTable(
+  "stock_alerts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    size: text("size").notNull(),
+    phone: text("phone").notNull(),
+    status: text("status").notNull().default("waiting"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("stock_alerts_product_size_phone_unique").on(
+      table.productId,
+      table.size,
+      table.phone
+    ),
+    index("stock_alerts_waiting_idx").on(table.productId, table.size, table.status),
+  ]
 );

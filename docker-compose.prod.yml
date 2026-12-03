@@ -1,27 +1,33 @@
 services:
   postgres:
     image: postgres:18-alpine
+    container_name: skaymax-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_USER: ${POSTGRES_USER:-skaymax}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_DB: ${POSTGRES_DB:-skaymax}
       TZ: Asia/Dhaka
     volumes:
       - skaymax_pgdata:/var/lib/postgresql/data
       - ./backups:/backups
+    networks:
+      - skaymax_net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-skaymax} -d ${POSTGRES_DB:-skaymax}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   redis:
     image: redis:7-alpine
+    container_name: skaymax-redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
     volumes:
       - skaymax_redisdata:/data
+    networks:
+      - skaymax_net
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
@@ -32,6 +38,7 @@ services:
     build:
       context: .
       target: runner
+    container_name: skaymax-app
     restart: unless-stopped
     depends_on:
       postgres:
@@ -41,13 +48,22 @@ services:
     env_file: .env.production
     environment:
       TZ: Asia/Dhaka
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-skx}
     ports:
-      - "127.0.0.1:3000:3000"
+      # Uses port 3010 on localhost by default so existing VPS projects on 3000 are untouched
+      - "127.0.0.1:${APP_PORT:-3010}:3000"
+    volumes:
+      - skaymax_uploads:/app/public/images/uploads
+    networks:
+      - skaymax_net
 
   worker:
     build:
       context: .
       target: worker
+    container_name: skaymax-worker
     restart: unless-stopped
     depends_on:
       postgres:
@@ -57,7 +73,15 @@ services:
     env_file: .env.production
     environment:
       TZ: Asia/Dhaka
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-skx}
+    networks:
+      - skaymax_net
 
 volumes:
   skaymax_pgdata:
   skaymax_redisdata:
+  skaymax_uploads:
+
+networks:
+  skaymax_net:
+    driver: bridge

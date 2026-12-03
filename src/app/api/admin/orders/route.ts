@@ -46,10 +46,29 @@ export async function GET(request: NextRequest) {
             .limit(100)
         : await baseQuery;
 
-    const [itemsRows, eventRows] = await Promise.all([
+    const [itemsRows, eventRows, allPhoneRows] = await Promise.all([
       db.select().from(orderItems),
       db.select().from(orderEvents).orderBy(asc(orderEvents.createdAt), asc(orderEvents.id)),
+      db.select({ phone: orders.phone, status: orders.status }).from(orders),
     ]);
+
+    const phoneStats = new Map<
+      string,
+      { totalOrders: number; deliveredCount: number; returnedOrCancelledCount: number }
+    >();
+    for (const row of allPhoneRows) {
+      const current = phoneStats.get(row.phone) ?? {
+        totalOrders: 0,
+        deliveredCount: 0,
+        returnedOrCancelledCount: 0,
+      };
+      current.totalOrders += 1;
+      if (row.status === "delivered") current.deliveredCount += 1;
+      if (row.status === "returned" || row.status === "cancelled") {
+        current.returnedOrCancelledCount += 1;
+      }
+      phoneStats.set(row.phone, current);
+    }
 
     const filteredOrders =
       q && /^\d+$/.test(q)
@@ -69,6 +88,12 @@ export async function GET(request: NextRequest) {
       ...o,
       createdAt: o.createdAt.toISOString(),
       restockedAt: o.restockedAt ? o.restockedAt.toISOString() : null,
+      courierAssignedAt: o.courierAssignedAt ? o.courierAssignedAt.toISOString() : null,
+      phoneHistory: phoneStats.get(o.phone) ?? {
+        totalOrders: 1,
+        deliveredCount: 0,
+        returnedOrCancelledCount: 0,
+      },
       items: itemsRows.filter((i) => i.orderId === o.id),
       events: eventRows
         .filter((e) => e.orderId === o.id)

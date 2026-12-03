@@ -7,7 +7,7 @@ import { getServerAuthSession, hasAdminOrStaffRole } from "@/features/auth/serve
 async function AdminOrdersGate() {
   const actor = await getServerAuthSession();
   if (!actor || !hasAdminOrStaffRole(actor.role)) {
-    redirect("/admin/login");
+    redirect("/admin");
   }
   return (
     <AdminShell actor={actor}>

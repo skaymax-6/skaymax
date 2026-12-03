@@ -12,6 +12,7 @@ export function getSiteUrl(): string {
 export function buildStaticSitemapPaths(): string[] {
   return [
     "/",
+    "/new-arrivals",
     "/products",
     "/about",
     "/contact",

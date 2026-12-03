@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ORDER_STATUSES } from "@/lib/config/business";
 import { authErrorResponse, requireStaffOrAdmin } from "@/features/auth/server";
+import { invalidateProductCache } from "@/features/catalog/queries";
 import { db, orderEvents, orderItems, orders } from "@/server/db";
 import { OrderError, updateOrderStatusWithRestock } from "@/server/services/orders";
 
@@ -88,6 +89,9 @@ export async function PATCH(
 
   try {
     const result = await updateOrderStatusWithRestock(id, parsed.data.status, parsed.data.note);
+    if (result.restocked || result.deducted) {
+      await invalidateProductCache();
+    }
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof OrderError) {

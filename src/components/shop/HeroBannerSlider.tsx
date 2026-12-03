@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { toBnDigits } from "@/lib/money";
+import { formatBdtBn, toBnDigits } from "@/lib/money";
 import type { CatalogProductDto } from "@/features/catalog/types";
 
 interface HeroBannerSliderProps {
@@ -13,6 +14,7 @@ interface HeroBannerSliderProps {
 }
 
 export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
+  const router = useRouter();
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -20,12 +22,13 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
 
   useEffect(() => {
     if (count <= 1 || paused) return;
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const intervalMs = reduced ? 6000 : 3800;
     const id = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % count);
-    }, 5000);
+    }, intervalMs);
     return () => window.clearInterval(id);
   }, [count, paused]);
 
@@ -40,18 +43,20 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
       <section
         aria-label="ব্যানার"
         aria-roledescription="carousel"
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-        className="relative h-[500px] overflow-hidden bg-[radial-gradient(560px_420px_at_76%_52%,rgba(255,255,255,0.88),transparent_70%),linear-gradient(135deg,#fcefe2,#f0d6bf)] text-[#141414] sm:h-[470px] md:h-[490px]"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") prevSlide();
+          else if (e.key === "ArrowRight") nextSlide();
+        }}
+        className="relative h-[535px] overflow-hidden bg-[radial-gradient(560px_420px_at_76%_52%,rgba(255,255,255,0.88),transparent_70%),linear-gradient(135deg,#fcefe2,#f0d6bf)] text-[#141414] sm:h-[470px] md:h-[490px]"
       >
-        <div className="relative z-10 mx-auto flex h-full max-w-[1240px] flex-col justify-start px-[5vw] pt-7 md:justify-center md:pt-0">
+        <div className="relative z-10 mx-auto flex h-full max-w-[1280px] flex-col justify-start px-4 pt-6 sm:px-6 md:justify-center md:pt-0 lg:px-8">
           <div className="max-w-full md:max-w-[min(480px,44%)]">
-            <p className="skx-brise-1 mb-2.5 flex items-center font-[family-name:var(--font-head)] text-[14px] font-bold tracking-[0.06em] text-[#c25e00]">
-              <span className="mr-2.5 inline-block h-[2px] w-7 bg-[#c25e00]" aria-hidden="true" />
+            <p className="skx-brise-1 mb-2 flex items-center font-[family-name:var(--font-head)] text-[13px] font-bold tracking-[0.06em] text-[#c25e00] md:text-[14px]">
+              <span className="mr-2.5 inline-block h-[2px] w-6 bg-[#c25e00] md:w-7" aria-hidden="true" />
               নতুন কালেকশন · {toBnDigits(String(activeIndex + 1).padStart(2, "0"))}/
               {toBnDigits(String(count).padStart(2, "0"))}
             </p>
-            <h1 className="skx-brise-2 mb-3 font-[family-name:var(--font-head)] text-[28px] leading-[1.22] font-bold text-[#141414] md:text-[clamp(30px,4vw,50px)]">
+            <h1 className="skx-brise-2 mb-3 font-[family-name:var(--font-head)] text-[26px] leading-[1.2] font-bold text-[#141414] sm:text-[32px] md:text-[clamp(30px,4vw,50px)]">
               প্রতিদিনের স্টাইল,
               <br />
               প্রিমিয়াম পাঞ্জাবি
@@ -59,10 +64,10 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
             <p className="skx-brise-3 mb-5 hidden text-[17px] leading-[1.65] text-[#43372f] md:block">
               কলার ও কাফে আলাদা টেক্সচারের কনট্রাস্ট। সারা বাংলাদেশে ক্যাশ অন ডেলিভারি।
             </p>
-            <div className="skx-brise-4 flex flex-wrap items-center gap-3">
+            <div className="skx-brise-4 flex flex-wrap items-center gap-2.5 md:gap-3">
               <Link
                 href="/products"
-                className="inline-block rounded-md border-b-4 border-[var(--orange)] bg-[#141414] px-7 py-3.5 font-[family-name:var(--font-head)] text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--red)] active:scale-[0.98]"
+                className="inline-block rounded-md border-b-4 border-[var(--orange)] bg-[#141414] px-5 py-3 font-[family-name:var(--font-head)] text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--red)] active:scale-[0.98] md:px-7 md:py-3.5 md:text-base"
               >
                 সব পাঞ্জাবি দেখুন
               </Link>
@@ -74,13 +79,13 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.22, ease: "easeOut" }}
-                    className="hidden sm:block"
+                    className="sm:block"
                   >
                     <Link
                       href={`/products/${current.slug}`}
-                      className="inline-block rounded-md border border-[#141414]/25 bg-white/80 px-4 py-3 font-[family-name:var(--font-head)] text-sm font-semibold text-[#141414] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-white"
+                      className="inline-block rounded-md border border-[#141414]/25 bg-white/80 px-3.5 py-2.5 font-[family-name:var(--font-head)] text-xs font-semibold text-[#141414] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-white md:px-4 md:py-3 md:text-sm"
                     >
-                      {current.nameBn} →
+                      {current.nameBn} · {formatBdtBn(current.price)} →
                     </Link>
                   </motion.div>
                 </AnimatePresence>
@@ -106,16 +111,18 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
           <ChevronRight className="h-6 w-6" />
         </button>
 
-        {/* Fanned interactive photo cards with swipe gesture */}
+        {/* Fanned interactive photo cards with swipe gesture & auto-cycle */}
         <motion.div
           drag="x"
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={0.18}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
           onDragEnd={(_, info) => {
             if (info.offset.x < -45) nextSlide();
             else if (info.offset.x > 45) prevSlide();
           }}
-          className="absolute bottom-10 left-1/2 z-20 h-[44%] w-[94vw] -translate-x-1/2 touch-pan-y md:top-1/2 md:right-[max(3vw,calc((100vw-1320px)/2))] md:bottom-auto md:left-auto md:h-[min(92%,440px)] md:w-[min(50%,680px)] md:translate-x-0 md:-translate-y-1/2"
+          className="absolute bottom-11 left-1/2 z-20 h-[42%] w-[90vw] -translate-x-1/2 touch-pan-y md:top-1/2 md:right-[max(2rem,calc((100vw-1280px)/2+2rem))] md:bottom-auto md:left-auto md:h-[min(92%,440px)] md:w-[min(50%,680px)] md:translate-x-0 md:-translate-y-1/2"
         >
           {slides.map((slide, idx) => {
             let offset = idx - activeIndex;
@@ -131,7 +138,13 @@ export function HeroBannerSlider({ slides }: HeroBannerSliderProps) {
                 key={slide.id}
                 type="button"
                 aria-label={slide.nameBn}
-                onClick={() => setActiveIndex(idx)}
+                onClick={() => {
+                  if (isCurrent) {
+                    router.push(`/products/${slide.slug}`);
+                  } else {
+                    setActiveIndex(idx);
+                  }
+                }}
                 animate={{
                   x: `${translateX}%`,
                   y: `${-50 + abs * 2.5}%`,

@@ -8,6 +8,34 @@
       "when": 1796241830531,
       "tag": "0000_sweet_shape",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796319297598,
+      "tag": "0001_tricky_hobgoblin",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796320029854,
+      "tag": "0002_ancient_thena",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796325959371,
+      "tag": "0003_complete_karnak",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796326526634,
+      "tag": "0004_yielding_dazzler",
+      "breakpoints": true
     }
   ]
 }

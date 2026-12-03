@@ -3,15 +3,22 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { formatBdtBn } from "@/lib/money";
 import type { CatalogProductDto } from "@/features/catalog/types";
+import { ProductCardHoverBar } from "./ProductCardHoverBar";
 
 interface ProductCardProps {
   product: CatalogProductDto;
   useViewTransition?: boolean;
+  tone?: "light" | "dark";
 }
 
-export function ProductCard({ product, useViewTransition = true }: ProductCardProps) {
+export function ProductCard({
+  product,
+  useViewTransition = true,
+  tone = "light",
+}: ProductCardProps) {
   const isOos = !product.inStock;
   const suffix = product.categorySlug === "panjabi" ? " পাঞ্জাবি" : "";
+  const isDark = tone === "dark";
 
   const imgEl = (
     <Image
@@ -19,57 +26,76 @@ export function ProductCard({ product, useViewTransition = true }: ProductCardPr
       alt={`${product.nameBn}${suffix}`}
       width={535}
       height={1312}
-      className="aspect-[535/1312] w-full rounded-[5px] object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.045]"
+      className="aspect-[3/4] w-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
     />
   );
 
   return (
-    <article
-      className={`group relative flex h-full flex-col rounded-lg bg-[var(--peach-surface)] p-2.5 pb-4 shadow-[0_10px_26px_-16px_rgba(120,80,40,0.35)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_20px_36px_-14px_rgba(120,80,40,0.42)] ${
-        isOos ? "opacity-85" : ""
-      }`}
-    >
-      {isOos ? (
-        <span className="absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-[#c62828] px-3 py-1 font-[family-name:var(--font-head)] text-xs font-bold whitespace-nowrap text-white shadow">
-          Out of Stock
-        </span>
-      ) : (
-        <span className="pointer-events-none absolute top-4 right-4 z-10 -translate-y-1 rounded-full bg-[#1c1714]/85 px-2.5 py-0.5 font-[family-name:var(--font-head)] text-[11px] font-bold text-[#ffd8b0] opacity-0 backdrop-blur-xs transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
-          দ্রুত দেখুন
-        </span>
-      )}
-
-      <Link href={`/products/${product.slug}`} className="block overflow-hidden rounded-[5px]">
-        {useViewTransition ? (
-          <ViewTransition name={`product-${product.slug}`}>{imgEl}</ViewTransition>
-        ) : (
-          imgEl
-        )}
-      </Link>
-
-      <h3 className="mt-2.5 mb-0.5 font-[family-name:var(--font-head)] text-[15px] leading-[1.35] font-semibold">
+    <article className={`group relative flex flex-col ${isOos ? "opacity-80" : ""}`}>
+      <div
+        className={`relative overflow-hidden ${
+          isDark
+            ? "bg-[#221f1c] ring-1 ring-white/10"
+            : "bg-[#f3eee7] ring-1 ring-[#e2d8cb]"
+        }`}
+      >
         <Link
           href={`/products/${product.slug}`}
-          className="transition-colors duration-200 hover:text-[var(--orange)]"
+          className="block focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
         >
-          {product.nameBn}
+          {useViewTransition ? (
+            <ViewTransition name={`product-${product.slug}`}>{imgEl}</ViewTransition>
+          ) : (
+            imgEl
+          )}
         </Link>
-      </h3>
-      <p className="text-[13px] text-[var(--peach-muted)]">{product.descriptionBn}</p>
 
-      <div className="my-2 font-[family-name:var(--font-head)] text-[17px] font-bold">
-        {formatBdtBn(product.price)}
+        {isOos ? (
+          <span className="pointer-events-none absolute top-3 left-3 z-10 bg-[#c62828] px-2.5 py-1 font-[family-name:var(--font-head)] text-[10px] font-bold tracking-wider text-white uppercase">
+            Out of Stock
+          </span>
+        ) : (
+          product.isNewArrival && (
+            <span className="pointer-events-none absolute top-3 left-3 z-10 bg-[#141414]/88 px-2.5 py-1 font-[family-name:var(--font-head)] text-[10px] font-bold tracking-wider text-[#ffd8b0] uppercase backdrop-blur-xs">
+              New Arrival
+            </span>
+          )
+        )}
+
+        {/* Quick Size + Cart + Order Now Hover Bar */}
+        <ProductCardHoverBar product={product} />
       </div>
 
       <Link
         href={`/products/${product.slug}`}
-        className={`mt-auto block rounded-md border-b-[3px] px-3 py-2.5 text-center font-[family-name:var(--font-head)] text-sm font-bold transition-all duration-200 active:scale-[0.98] ${
-          isOos
-            ? "border-[#999] bg-[#b5b0aa] text-[#1c1714]"
-            : "border-[var(--orange)] bg-[#1c1714] text-white hover:bg-[var(--red)]"
-        }`}
+        className="mt-3 block focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
       >
-        {isOos ? "স্টকে নেই · বিস্তারিত" : "অর্ডার করুন"}
+        <div className="flex items-baseline justify-between gap-2">
+          <h3
+            className={`font-[family-name:var(--font-head)] text-[15px] leading-snug font-semibold transition-colors group-hover:text-[var(--orange)] ${
+              isDark ? "text-[#f5f2ed]" : "text-[var(--peach-ink)]"
+            }`}
+          >
+            {product.nameBn}
+          </h3>
+          <span
+            className={`shrink-0 font-[family-name:var(--font-head)] text-[15px] font-bold ${
+              isDark ? "text-[var(--orange)]" : "text-[var(--peach-ink)]"
+            }`}
+          >
+            {formatBdtBn(product.price)}
+          </span>
+        </div>
+
+        {product.descriptionBn && (
+          <p
+            className={`mt-0.5 line-clamp-1 text-[13px] ${
+              isDark ? "text-[#b8b0a7]" : "text-[var(--peach-muted)]"
+            }`}
+          >
+            {product.descriptionBn}
+          </p>
+        )}
       </Link>
     </article>
   );

@@ -17,6 +17,7 @@ ARG AUTH_SECRET=build-only-placeholder-secret-32chars
 ENV DATABASE_URL=$DATABASE_URL
 ENV REDIS_URL=$REDIS_URL
 ENV AUTH_SECRET=$AUTH_SECRET
+ENV NEXT_STANDALONE=1
 RUN npm run build
 
 FROM base AS runner
@@ -30,6 +31,7 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder /app/drizzle ./drizzle
+RUN mkdir -p /app/public/images/uploads && chown -R nextjs:nodejs /app/public/images/uploads
 
 USER nextjs
 EXPOSE 3000

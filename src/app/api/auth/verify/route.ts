@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     response.cookies.set(CUSTOMER_SESSION_COOKIE, result.signedCookieValue, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: (process.env.SITE_URL ?? "").startsWith("https://"),
       expires: result.expiresAt,
       path: "/",
     });

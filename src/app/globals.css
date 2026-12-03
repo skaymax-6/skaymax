@@ -17,7 +17,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root[data-theme="system"] {
     --bg: #161616;
     --surface: #202020;
     --ink: #f2f2f0;
@@ -28,12 +28,17 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #161616;
-  --surface: #202020;
+  --bg: #141414;
+  --surface: #1e1e1c;
   --ink: #f2f2f0;
-  --muted: #c9c9c9;
-  --line: #343434;
-  --rail: #bdbdbd;
+  --muted: #c2bbb3;
+  --line: #322f2b;
+  --rail: #9e9389;
+  --peach-bg: #141414;
+  --peach-surface: #1f1d1a;
+  --peach-ink: #f5f2ed;
+  --peach-muted: #b8b0a7;
+  --peach-line: #34302b;
 }
 
 @theme inline {
@@ -50,9 +55,12 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
+  overflow-x: clip;
   background-color: var(--peach-bg);
   background-image:
     radial-gradient(900px 520px at 88% -4%, rgba(255, 255, 255, 0.85), transparent 62%),
@@ -66,12 +74,20 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) body {
-    background-color: var(--bg);
-    background-image: none;
-    color: var(--ink);
-  }
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+:root[data-theme="dark"] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 520px at 88% -4%, rgba(242, 138, 30, 0.08), transparent 62%),
+    radial-gradient(900px 560px at 2% 40%, rgba(242, 138, 30, 0.06), transparent 62%);
+  color: var(--ink);
 }
 
 /* Keyframes (transform & opacity only) */
@@ -159,6 +175,19 @@ body {
   }
 }
 
+@keyframes marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.skx-marquee-track {
+  animation: marquee-scroll 28s linear infinite;
+}
+
 .skx-wa-pulse {
   animation: wa-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
@@ -197,7 +226,7 @@ body {
 
 .skx-bfill {
   transform-origin: left;
-  animation: bfill 5s linear forwards;
+  animation: bfill 3.8s linear forwards;
 }
 
 .skx-hanger {
@@ -236,6 +265,7 @@ body {
   .skx-hanger:focus-visible,
   .skx-hanger-intro,
   .skx-wa-pulse,
+  .skx-marquee-track,
   .skx-trust-card:hover .skx-trust-icon {
     animation: none !important;
     transition: none !important;

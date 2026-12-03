@@ -4,12 +4,20 @@ const globalForRedis = globalThis as unknown as {
   redisClient?: Redis;
 };
 
+export function getRedisKeyPrefix(): string {
+  return process.env.REDIS_KEY_PREFIX?.trim() || "skx";
+}
+
 export const REDIS_KEYS = {
-  product: (slug: string) => `product:${slug}`,
-  productList: (queryHash: string) => `products:list:${queryHash}`,
-  otp: (phone: string) => `otp:${phone}`,
-  rateLimit: (route: string, id: string) => `rl:${route}:${id}`,
-  idempotency: (key: string) => `idem:${key}`,
+  product: (slug: string) => `${getRedisKeyPrefix()}:product:${slug}`,
+  productPrefix: () => `${getRedisKeyPrefix()}:product:`,
+  productList: (queryHash: string) => `${getRedisKeyPrefix()}:products:list:${queryHash}`,
+  productListPrefix: () => `${getRedisKeyPrefix()}:products:list:`,
+  otp: (phone: string) => `${getRedisKeyPrefix()}:otp:${phone}`,
+  rateLimit: (route: string, id: string) => `${getRedisKeyPrefix()}:rl:${route}:${id}`,
+  lockout: (scope: string, id: string) => `${getRedisKeyPrefix()}:lockout:${scope}:${id}`,
+  fail: (scope: string, id: string) => `${getRedisKeyPrefix()}:fail:${scope}:${id}`,
+  idempotency: (key: string) => `${getRedisKeyPrefix()}:idem:${key}`,
 } as const;
 
 export const REDIS_TTL_SECONDS = {

@@ -5,12 +5,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ViewTransition, useEffect, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { Check, Ruler, ShoppingBag, Truck, ZoomIn } from "lucide-react";
+import {
+  ArrowRight,
+  BellRing,
+  Check,
+  Minus,
+  Plus,
+  RefreshCw,
+  Ruler,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+  ZoomIn,
+} from "lucide-react";
 import { trackAddToCart, trackViewContent } from "@/lib/analytics/events";
 import { STORE_INFO, type ProductSize } from "@/lib/config/business";
 import { formatBdtBn, toBnDigits } from "@/lib/money";
 import { useCartStore } from "@/features/cart/store";
 import type { CatalogProductDto } from "@/features/catalog/types";
+import { FitFinderDialog } from "./FitFinderDialog";
 import { SizeGuideDialog } from "./SizeGuideDialog";
 
 interface ProductDetailClientProps {
@@ -34,8 +48,13 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
   const [zoomed, setZoomed] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState("50% 35%");
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [fitFinderOpen, setFitFinderOpen] = useState(false);
   const [addedBanner, setAddedBanner] = useState(false);
   const [flyKey, setFlyKey] = useState(0);
+  const [waitlistPhone, setWaitlistPhone] = useState("");
+  const [waitlistLoading, setWaitlistLoading] = useState(false);
+  const [waitlistMsg, setWaitlistMsg] = useState<string | null>(null);
+  const [waitlistErr, setWaitlistErr] = useState<string | null>(null);
 
   useEffect(() => {
     trackViewContent({
@@ -47,8 +66,8 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
   }, [product.id, product.nameBn, product.price, product.categoryNameBn]);
 
   const gallery = [
-    { url: product.fullImageUrl, alt: `${product.nameBn} বিস্তারিত ছবি` },
-    { url: product.cardImageUrl, alt: `${product.nameBn} পূর্ণ লুক` },
+    { url: product.fullImageUrl, label: "বিস্তারিত ফিনিশ", alt: `${product.nameBn} বিস্তারিত ছবি` },
+    { url: product.cardImageUrl, label: "স্টুডিও ফুল লুক", alt: `${product.nameBn} পূর্ণ লুক` },
   ];
   const activeImg = gallery[activeImgIdx] ?? gallery[0];
   const selectedVariant = product.variants.find((v) => v.size === selectedSize);
@@ -86,56 +105,148 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
     window.setTimeout(() => setAddedBanner(false), 2600);
   }
 
+  function handleExpressOrder() {
+    if (!selectedVariant || selectedVariant.stock <= 0) return;
+    const addQty = Math.min(qty, selectedVariant.stock);
+    addItem({
+      variantId: selectedVariant.id,
+      productId: product.id,
+      slug: product.slug,
+      nameBn: product.nameBn,
+      size: selectedVariant.size,
+      unitPrice: product.price,
+      qty: addQty,
+      imageUrl: product.cardImageUrl,
+    });
+    router.push("/checkout");
+  }
+
+  async function handleStockAlertSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setWaitlistErr(null);
+    setWaitlistMsg(null);
+    setWaitlistLoading(true);
+    try {
+      const res = await fetch("/api/stock-alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: product.id,
+          size: selectedSize,
+          phone: waitlistPhone,
+        }),
+      });
+      const data = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        setWaitlistErr(data.error ?? "সাবস্ক্রিপশন ব্যর্থ হয়েছে।");
+        return;
+      }
+      setWaitlistMsg(data.message ?? "স্টকে আসামাত্রই আমরা আপনাকে জানিয়ে দেব।");
+      setWaitlistPhone("");
+    } catch {
+      setWaitlistErr("নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+    } finally {
+      setWaitlistLoading(false);
+    }
+  }
+
   return (
-    <>
-      <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,500px)_1fr] md:gap-12">
-        {/* Gallery with Zoom */}
-        <div>
-          <div
-            onMouseMove={handleMouseMove}
-            onMouseLeave={() => setZoomed(false)}
-            onClick={() => setZoomed((z) => !z)}
-            role="button"
-            tabIndex={0}
-            aria-label={zoomed ? "জুম বন্ধ করুন" : "ছবি জুম করে দেখুন"}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setZoomed((z) => !z);
-              }
-            }}
-            className="relative cursor-zoom-in overflow-hidden rounded-2xl border border-[#e3d9cc] bg-white shadow-[0_14px_30px_-12px_rgba(0,0,0,0.28)]"
-          >
-            <ViewTransition name={`product-${product.slug}`}>
-              <Image
-                src={activeImg.url}
-                alt={activeImg.alt}
-                width={1000}
-                height={1200}
-                priority
-                style={{
-                  transformOrigin: zoomOrigin,
-                  transform: zoomed ? "scale(1.85)" : "scale(1)",
-                }}
-                className="aspect-[1145/1374] w-full object-contain transition-transform duration-200 ease-out"
-              />
-            </ViewTransition>
+    <MotionConfig reducedMotion="user">
+      <div className="grid grid-cols-1 items-start gap-8 pb-28 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)] lg:gap-14 lg:pb-0">
+        {/* Left: Editorial Studio Gallery with Vertical Thumb Rail */}
+        <div className="flex flex-col-reverse gap-3.5 sm:flex-row sm:items-start lg:sticky lg:top-28">
+          <div className="flex gap-2.5 sm:flex-col">
+            {gallery.map((g, idx) => {
+              const active = activeImgIdx === idx;
+              return (
+                <button
+                  key={g.url}
+                  type="button"
+                  onClick={() => {
+                    setActiveImgIdx(idx);
+                    setZoomed(false);
+                  }}
+                  aria-label={g.label}
+                  aria-pressed={active}
+                  className={`group relative cursor-pointer overflow-hidden bg-[#f5efe6] transition-all ${
+                    active
+                      ? "ring-2 ring-[var(--orange)] ring-offset-2 ring-offset-[var(--peach-bg)]"
+                      : "opacity-65 hover:opacity-100"
+                  }`}
+                >
+                  <Image
+                    src={g.url}
+                    alt={g.alt}
+                    width={84}
+                    height={112}
+                    className="h-24 w-[70px] object-cover object-top"
+                  />
+                </button>
+              );
+            })}
+          </div>
 
-            <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-xs font-semibold text-white">
-              <ZoomIn className="h-3.5 w-3.5" />
-              {zoomed ? "জুম চালু (বন্ধ করতে ক্লিক)" : "জুম করতে ক্লিক করুন"}
-            </span>
+          <div className="flex-1">
+            <div
+              onMouseMove={handleMouseMove}
+              onMouseLeave={() => setZoomed(false)}
+              onClick={() => setZoomed((z) => !z)}
+              role="button"
+              tabIndex={0}
+              aria-label={zoomed ? "জুম বন্ধ করুন" : "ছবি জুম করে দেখুন"}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setZoomed((z) => !z);
+                }
+              }}
+              className="relative cursor-zoom-in overflow-hidden bg-[#f7f2ea] ring-1 ring-[var(--peach-line)]"
+            >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeImg.url}
+                  initial={{ opacity: 0.45 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0.45 }}
+                  transition={{ duration: 0.22, ease: "easeOut" }}
+                >
+                  <ViewTransition name={`product-${product.slug}`}>
+                    <Image
+                      src={activeImg.url}
+                      alt={activeImg.alt}
+                      width={1000}
+                      height={1200}
+                      priority
+                      style={{
+                        transformOrigin: zoomOrigin,
+                        transform: zoomed ? "scale(1.9)" : "scale(1)",
+                      }}
+                      className={`aspect-[4/5] w-full transition-transform duration-200 ease-out ${
+                        activeImgIdx === 1 ? "object-cover object-top" : "object-contain"
+                      }`}
+                    />
+                  </ViewTransition>
+                </motion.div>
+              </AnimatePresence>
 
-            <MotionConfig reducedMotion="user">
+              <span className="pointer-events-none absolute top-3.5 left-3.5 bg-[#161412]/80 px-3 py-1 font-[family-name:var(--font-head)] text-[11px] font-bold tracking-widest text-[#ffd8b0] uppercase backdrop-blur-xs">
+                {activeImg.label}
+              </span>
+
+              <span className="pointer-events-none absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 bg-[#161412]/78 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-xs">
+                <ZoomIn className="h-3.5 w-3.5 text-[var(--orange)]" />
+                {zoomed ? "জুম চালু · ক্লিকে স্বাভাবিক" : "ক্লিকে জুম করুন"}
+              </span>
+
               <AnimatePresence>
                 {flyKey > 0 && (
                   <motion.div
                     key={flyKey}
                     initial={{ opacity: 0.95, scale: 0.9, x: 0, y: 0 }}
-                    animate={{ opacity: 0, scale: 0.25, x: 220, y: -220 }}
+                    animate={{ opacity: 0, scale: 0.22, x: 240, y: -240 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                    className="pointer-events-none absolute top-1/2 left-1/2 z-20 h-20 w-16 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border-2 border-[var(--orange)] shadow-xl"
+                    className="pointer-events-none absolute top-1/2 left-1/2 z-20 h-20 w-16 -translate-x-1/2 -translate-y-1/2 overflow-hidden border-2 border-[var(--orange)] shadow-2xl"
                   >
                     <Image
                       src={product.cardImageUrl}
@@ -147,176 +258,216 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
                   </motion.div>
                 )}
               </AnimatePresence>
-            </MotionConfig>
-          </div>
-
-          <div className="mt-3 flex gap-3">
-            {gallery.map((g, idx) => (
-              <button
-                key={g.url}
-                type="button"
-                onClick={() => {
-                  setActiveImgIdx(idx);
-                  setZoomed(false);
-                }}
-                className={`overflow-hidden rounded-lg border-2 bg-white p-0.5 transition-colors ${
-                  activeImgIdx === idx ? "border-[var(--orange)]" : "border-[#e3d9cc]"
-                }`}
-              >
-                <Image
-                  src={g.url}
-                  alt={g.alt}
-                  width={72}
-                  height={88}
-                  className="h-20 w-16 cursor-pointer rounded object-cover object-top"
-                />
-              </button>
-            ))}
+            </div>
           </div>
         </div>
 
-        {/* Product Info & Variants */}
-        <div className="rounded-2xl border border-[#e3d9cc] bg-[var(--peach-surface)] p-6 shadow-xs md:p-8">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#b85a00] uppercase">
-            <span>{product.categoryNameBn}</span>
-            {product.colorTags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full border border-[#e3d9cc] bg-white px-2.5 py-0.5 text-[#5c534c]"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-
-          <h1 className="mt-2 font-[family-name:var(--font-head)] text-[clamp(24px,3.2vw,34px)] leading-tight font-bold">
-            {product.nameBn}
-          </h1>
-          <p className="mt-1.5 text-base text-[var(--peach-muted)]">{product.descriptionBn}</p>
-
-          <div className="mt-4 flex items-baseline gap-3">
-            <span className="font-[family-name:var(--font-head)] text-3xl font-bold text-[#1c1714]">
-              {formatBdtBn(product.price)}
-            </span>
-            {!product.inStock && (
-              <span className="rounded-full bg-[#c62828] px-3 py-1 text-xs font-bold text-white">
-                Out of Stock
-              </span>
-            )}
-          </div>
-
-          {/* Size & Stock per Size */}
-          <div className="mt-6">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-[family-name:var(--font-head)] text-sm font-bold">
-                সাইজ বেছে নিন
-              </span>
-              <button
-                type="button"
-                onClick={() => setSizeGuideOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-[#c4201c] underline"
-              >
-                <Ruler className="h-4 w-4" />
-                সাইজ গাইড
-              </button>
+        {/* Right: Atelier Specification & Action Column */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+          className="space-y-6"
+        >
+          <div className="border-b border-[var(--peach-line)] pb-6">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold tracking-[0.16em] text-[#b85a00] uppercase">
+              <span>{product.categoryNameBn}</span>
+              {product.isNewArrival && (
+                <span className="rounded-full bg-[#161412] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[var(--orange)]">
+                  New Arrival
+                </span>
+              )}
+              {product.colorTags.map((tag) => (
+                <span
+                  key={tag}
+                  className="border border-[var(--peach-line)] bg-[var(--peach-surface)] px-2.5 py-0.5 text-[11px] font-semibold tracking-normal text-[var(--peach-muted)] normal-case"
+                >
+                  {tag}
+                </span>
+              ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <h1 className="mt-2.5 font-[family-name:var(--font-head)] text-[clamp(26px,3.6vw,38px)] leading-[1.2] font-bold text-[var(--peach-ink)]">
+              {product.nameBn}
+            </h1>
+            {product.descriptionBn && (
+              <p className="mt-2 text-base leading-relaxed text-[var(--peach-muted)]">
+                {product.descriptionBn}
+              </p>
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-baseline gap-3">
+                <span className="font-[family-name:var(--font-head)] text-3xl font-extrabold text-[var(--peach-ink)]">
+                  {formatBdtBn(product.price)}
+                </span>
+                {!product.inStock ? (
+                  <span className="bg-[#c62828] px-3 py-1 font-[family-name:var(--font-head)] text-xs font-bold tracking-wider text-white uppercase">
+                    Out of Stock
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803d]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#15803d]" />
+                    ইন স্টক · ক্যাশ অন ডেলিভারি
+                  </span>
+                )}
+              </div>
+              {selectedVariant && (
+                <span className="font-[family-name:var(--font-head)] text-xs text-[var(--peach-muted)]">
+                  SKU: {selectedVariant.sku}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Size Selector & Tools */}
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-[family-name:var(--font-head)] text-sm font-bold text-[var(--peach-ink)]">
+                সাইজ নির্বাচন করুন{" "}
+                <span className="font-normal text-[var(--peach-muted)]">
+                  ({selectedSize})
+                </span>
+              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFitFinderOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 bg-[var(--orange)]/15 px-3 py-1 font-[family-name:var(--font-head)] text-xs font-bold text-[#9c4c00] transition-colors hover:bg-[var(--orange)]/25"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  সঠিক সাইজ খুঁজুন
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSizeGuideOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-[var(--peach-ink)] underline underline-offset-4 hover:text-[var(--orange)]"
+                >
+                  <Ruler className="h-3.5 w-3.5" />
+                  সাইজ গাইড
+                </button>
+              </div>
+            </div>
+
+            {variantStock > 0 && variantStock <= 3 && (
+              <p className="mb-3 inline-flex items-center gap-2 bg-[#fff3e0] px-3 py-1 text-xs font-bold text-[#9c4c00]">
+                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#e67e22]" />
+                {selectedSize} সাইজে আর মাত্র {toBnDigits(variantStock)}টি বাকি
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2.5">
               {product.variants.map((v) => {
                 const isOos = v.stock <= 0;
                 const isSelected = selectedSize === v.size;
                 return (
-                  <button
+                  <motion.button
                     key={v.id}
                     type="button"
-                    disabled={isOos}
+                    whileTap={{ scale: 0.94 }}
                     aria-pressed={isSelected}
                     onClick={() => {
                       setSelectedSize(v.size);
                       setQty(1);
                     }}
-                    className={`flex cursor-pointer flex-col items-center rounded-lg border px-3 py-2.5 font-[family-name:var(--font-head)] transition-colors ${
+                    className={`inline-flex min-w-[68px] cursor-pointer items-center justify-center gap-1.5 rounded-full border px-4 py-2 font-[family-name:var(--font-head)] text-sm font-bold tracking-wide transition-all ${
                       isOos
-                        ? "cursor-not-allowed border-[#e3d9cc] bg-[#f4efe9] opacity-50"
+                        ? isSelected
+                          ? "border-[#c62828] bg-[#c62828] text-white ring-2 ring-[#c62828]/40 ring-offset-2 ring-offset-[var(--peach-bg)]"
+                          : "border-[#c62828]/40 bg-[#fdf2f2] text-[#9b1c1c] hover:border-[#c62828]"
                         : isSelected
-                          ? "border-[#1c1714] bg-[#1c1714] text-white"
-                          : "border-[#e3d9cc] bg-white text-[#1c1714] hover:border-[var(--orange)]"
+                          ? "border-[#161412] bg-[#161412] text-white ring-2 ring-[var(--orange)] ring-offset-2 ring-offset-[var(--peach-bg)]"
+                          : "border-[var(--peach-line)] bg-[var(--peach-surface)] text-[var(--peach-ink)] hover:border-[var(--orange)]"
                     }`}
                   >
-                    <span className="text-base font-bold">{v.size}</span>
-                    <span
-                      className={`text-xs ${
-                        isOos
-                          ? "text-[#c62828]"
-                          : isSelected
-                            ? "text-[#ffd8b0]"
-                            : "text-[var(--peach-muted)]"
-                      }`}
-                    >
-                      {isOos ? "স্টকে নেই" : `স্টক: ${toBnDigits(v.stock)}টি`}
-                    </span>
-                  </button>
+                    <span className={isOos ? "line-through opacity-85" : ""}>{v.size}</span>
+                    {isOos && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase ${
+                          isSelected
+                            ? "bg-white text-[#c62828]"
+                            : "bg-[#c62828] text-white"
+                        }`}
+                      >
+                        Out of Stock
+                      </span>
+                    )}
+                  </motion.button>
                 );
               })}
             </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium">
+              {variantStock > 0 ? (
+                <span className="text-[var(--peach-muted)]">
+                  {selectedSize} সাইজ · {toBnDigits(variantStock)}টি স্টকে উপলব্ধ
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fdecec] px-2.5 py-0.5 font-bold text-[#c62828]">
+                  সাইজ {selectedSize} · Out of Stock (স্টক নেই)
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* Quantity & Actions */}
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 rounded-lg border border-[#e3d9cc] bg-white px-3 py-2.5 text-sm font-medium">
-              পরিমাণ:
-              <select
-                value={qty}
-                disabled={variantStock <= 0}
-                onChange={(e) => setQty(Number(e.target.value))}
-                className="bg-transparent font-bold outline-none"
+          {/* Quantity Stepper & Luxury Dual CTA */}
+          <div className="space-y-3">
+            <div className="flex items-stretch gap-3">
+              <div
+                aria-label="পরিমাণ"
+                className="inline-flex items-center border border-[var(--peach-line)] bg-[var(--peach-surface)]"
               >
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n} disabled={n > variantStock}>
-                    {toBnDigits(n)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <button
+                  type="button"
+                  disabled={variantStock <= 0 || qty <= 1}
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  aria-label="পরিমাণ কমান"
+                  className="grid h-12 w-11 cursor-pointer place-items-center text-[var(--peach-ink)] transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="min-w-9 text-center font-[family-name:var(--font-head)] text-base font-bold text-[var(--peach-ink)]">
+                  {toBnDigits(qty)}
+                </span>
+                <button
+                  type="button"
+                  disabled={variantStock <= 0 || qty >= Math.min(5, variantStock)}
+                  onClick={() => setQty((q) => Math.min(5, variantStock, q + 1))}
+                  aria-label="পরিমাণ বাড়ান"
+                  className="grid h-12 w-11 cursor-pointer place-items-center text-[var(--peach-ink)] transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={variantStock <= 0}
+                onClick={handleAddToCart}
+                className={`flex flex-1 cursor-pointer items-center justify-center gap-2 border px-5 font-[family-name:var(--font-head)] text-sm font-bold transition-all active:scale-[0.99] ${
+                  variantStock <= 0
+                    ? "cursor-not-allowed border-[var(--peach-line)] bg-[var(--peach-surface)] text-[var(--peach-muted)] opacity-50"
+                    : "border-[var(--peach-ink)] bg-[var(--peach-surface)] text-[var(--peach-ink)] hover:border-[var(--orange)]"
+                }`}
+              >
+                <ShoppingBag className="h-4 w-4" />
+                {variantStock <= 0 ? "এই সাইজ স্টকে নেই" : "কার্টে যোগ করুন"}
+              </button>
+            </div>
 
             <button
               type="button"
               disabled={variantStock <= 0}
-              onClick={handleAddToCart}
-              className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#1c1714] px-5 py-3.5 font-[family-name:var(--font-head)] text-base font-bold transition-colors ${
-                variantStock <= 0
-                  ? "cursor-not-allowed border-[#ccc] bg-[#e6e1db] text-[#7a6f67]"
-                  : "bg-white text-[#1c1714] hover:bg-black/5"
-              }`}
-            >
-              <ShoppingBag className="h-5 w-5" />
-              {variantStock <= 0 ? "এই সাইজ স্টকে নেই" : "কার্টে যোগ করুন"}
-            </button>
-
-            <button
-              type="button"
-              disabled={variantStock <= 0}
-              onClick={() => {
-                if (!selectedVariant || selectedVariant.stock <= 0) return;
-                addItem({
-                  variantId: selectedVariant.id,
-                  productId: product.id,
-                  slug: product.slug,
-                  nameBn: product.nameBn,
-                  size: selectedVariant.size,
-                  unitPrice: product.price,
-                  qty: Math.min(qty, selectedVariant.stock),
-                  imageUrl: product.cardImageUrl,
-                });
-                router.push("/checkout");
-              }}
-              className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border-b-4 px-5 py-3.5 font-[family-name:var(--font-head)] text-base font-bold transition-colors ${
+              onClick={handleExpressOrder}
+              className={`group flex w-full cursor-pointer items-center justify-center gap-2 border-b-4 py-4 font-[family-name:var(--font-head)] text-base font-bold tracking-wide transition-all active:scale-[0.99] ${
                 variantStock <= 0
                   ? "cursor-not-allowed border-[#999] bg-[#b5b0aa] text-[#1c1714]"
-                  : "border-[var(--orange)] bg-[#1c1714] text-white hover:bg-[var(--red)]"
+                  : "border-[var(--orange)] bg-[#161412] text-white hover:bg-[var(--red)]"
               }`}
             >
-              {variantStock <= 0 ? "স্টকে নেই" : "এখনই অর্ডার করুন (COD)"}
+              <span>{variantStock <= 0 ? "Out of Stock" : "Buy Now · ক্যাশ অন ডেলিভারি"}</span>
+              {variantStock > 0 && (
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              )}
             </button>
           </div>
 
@@ -328,40 +479,165 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -4, scale: 0.98 }}
                 transition={{ duration: 0.22, ease: "easeOut" }}
-                className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-[#25d366] bg-[#e9f9ef] px-4 py-3 text-sm font-semibold text-[#0d4d24]"
+                className="flex items-center justify-between gap-3 border-l-4 border-[#15803d] bg-[#e9f9ef] px-4 py-3 text-sm font-semibold text-[#0d4d24]"
               >
                 <span className="flex items-center gap-2">
                   <Check className="h-4 w-4" />
                   {product.nameBn} (সাইজ {selectedSize}) কার্টে যোগ হয়েছে।
                 </span>
-                <Link href="/checkout" className="underline">
-                  চেকআউট করুন →
+                <Link href="/checkout" className="font-bold underline">
+                  চেকআউট →
                 </Link>
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* Delivery & Exchange Facts */}
-          <div className="mt-6 grid gap-2.5 border-t border-[#e3d9cc] pt-5 text-sm text-[var(--peach-muted)]">
-            <p className="flex items-center gap-2">
-              <Truck className="h-4 w-4 text-[#b85a00]" />
-              <span>
-                ডেলিভারি: ঢাকায় {STORE_INFO.deliveryEtaDhakaBn}, সারা দেশে{" "}
-                {STORE_INFO.deliveryEtaOutsideBn} (ক্যাশ অন ডেলিভারি)
+          {/* Out-of-Stock Waitlist Card */}
+          {variantStock <= 0 && (
+            <form
+              onSubmit={handleStockAlertSubmit}
+              className="border border-[var(--peach-line)] bg-[var(--peach-surface)] p-5"
+            >
+              <div className="flex items-center gap-2 font-[family-name:var(--font-head)] text-sm font-bold text-[var(--peach-ink)]">
+                <BellRing className="h-4 w-4 text-[var(--orange)]" />
+                {selectedSize} সাইজ আবার স্টকে এলে জানান
+              </div>
+              <p className="mt-1 text-xs text-[var(--peach-muted)]">
+                আপনার মোবাইল বা WhatsApp নম্বর দিন — রিস্টক হওয়া মাত্রই SMS-এ জানাব।
+              </p>
+              <div className="mt-3 flex gap-2">
+                <input
+                  type="tel"
+                  required
+                  value={waitlistPhone}
+                  onChange={(e) => setWaitlistPhone(e.target.value)}
+                  placeholder="01XXXXXXXXX"
+                  aria-label="স্টক অ্যালার্ট মোবাইল নম্বর"
+                  className="h-11 flex-1 border border-[var(--peach-line)] bg-[var(--peach-bg)] px-3.5 text-sm text-[var(--peach-ink)] focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
+                />
+                <button
+                  type="submit"
+                  disabled={waitlistLoading}
+                  className="cursor-pointer border-b-2 border-[var(--orange)] bg-[#161412] px-5 text-xs font-bold text-white hover:bg-[var(--red)] disabled:opacity-60"
+                >
+                  {waitlistLoading ? "সেভ হচ্ছে..." : "জানান"}
+                </button>
+              </div>
+              {waitlistMsg && (
+                <p role="status" className="mt-2 text-xs font-semibold text-[#15803d]">
+                  {waitlistMsg}
+                </p>
+              )}
+              {waitlistErr && (
+                <p role="alert" className="mt-2 text-xs font-semibold text-[#c62828]">
+                  {waitlistErr}
+                </p>
+              )}
+            </form>
+          )}
+
+          {/* Guarantees Row */}
+          <div className="grid grid-cols-3 gap-2 border-y border-[var(--peach-line)] py-4 text-center text-xs">
+            <div className="flex flex-col items-center gap-1.5">
+              <Truck className="h-4 w-4 text-[var(--orange)]" />
+              <span className="font-semibold text-[var(--peach-ink)]">
+                ঢাকায় {STORE_INFO.deliveryEtaDhakaBn}
               </span>
-            </p>
-            <p>
-              ✓ ডেলিভারির {toBnDigits(STORE_INFO.sizeExchangeDays)} দিনের মধ্যে সাইজ বদলের
-              সুবিধা (অব্যবহৃত ও পরিষ্কার থাকতে হবে)।
-            </p>
-            {selectedVariant && (
-              <p className="text-xs text-[#7a6f67]">SKU: {selectedVariant.sku}</p>
-            )}
+              <span className="text-[11px] text-[var(--peach-muted)]">
+                বাইরে {STORE_INFO.deliveryEtaOutsideBn}
+              </span>
+            </div>
+            <div className="flex flex-col items-center gap-1.5 border-x border-[var(--peach-line)] px-1">
+              <RefreshCw className="h-4 w-4 text-[var(--orange)]" />
+              <span className="font-semibold text-[var(--peach-ink)]">
+                {toBnDigits(STORE_INFO.sizeExchangeDays)} দিনে সাইজ বদল
+              </span>
+              <span className="text-[11px] text-[var(--peach-muted)]">সহজ এক্সচেঞ্জ</span>
+            </div>
+            <div className="flex flex-col items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-[var(--orange)]" />
+              <span className="font-semibold text-[var(--peach-ink)]">১০০% COD</span>
+              <span className="text-[11px] text-[var(--peach-muted)]">হাতে পেয়ে পেমেন্ট</span>
+            </div>
           </div>
-        </div>
+
+          {/* Editorial Craft Accordions */}
+          <div className="divide-y divide-[var(--peach-line)] border-b border-[var(--peach-line)]">
+            <details open className="group py-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between font-[family-name:var(--font-head)] text-sm font-bold text-[var(--peach-ink)]">
+                <span>কাপড় ও কাটিং বৈশিষ্ট্য</span>
+                <span className="text-lg text-[var(--orange)] transition-transform group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--peach-muted)]">
+                বাংলাদেশের আবহাওয়ার উপযোগী শ্বাসপ্রশ্বাসযোগ্য নরম কটন ব্লেন্ড, কলার ও কাফে
+                নিখুঁত কনট্রাস্ট ফিনিশ। প্রতিদিনের ব্যবহার, জুম্মা এবং উৎসবের আয়োজনের জন্য
+                মানানসই।
+              </p>
+            </details>
+
+            <details className="group py-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between font-[family-name:var(--font-head)] text-sm font-bold text-[var(--peach-ink)]">
+                <span>ডেলিভারি ও সাইজ বদল নীতিমালা</span>
+                <span className="text-lg text-[var(--orange)] transition-transform group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--peach-muted)]">
+                অর্ডার কনফার্মের পর ঢাকায় {STORE_INFO.deliveryEtaDhakaBn} ও সারা বাংলাদেশে{" "}
+                {STORE_INFO.deliveryEtaOutsideBn}-এর মধ্যে কুরিয়ার ডেলিভারি। অব্যবহৃত ও
+                পরিষ্কার অবস্থায় {toBnDigits(STORE_INFO.sizeExchangeDays)} দিনের মধ্যে সাইজ
+                বদলযোগ্য।
+              </p>
+            </details>
+
+            <details className="group py-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between font-[family-name:var(--font-head)] text-sm font-bold text-[var(--peach-ink)]">
+                <span>ওয়াশ ও যত্ন নির্দেশিকা</span>
+                <span className="text-lg text-[var(--orange)] transition-transform group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--peach-muted)]">
+                হালকা ডিটারজেন্টে ঠান্ডা পানিতে হাতে বা মৃদু সাইকেলে ধুয়ে ছায়ায় শুকান। কলার ও
+                কাফের উজ্জ্বলতা ধরে রাখতে সরাসরি কড়া রোদে না শুকানো ভালো।
+              </p>
+            </details>
+          </div>
+        </motion.div>
       </div>
 
+      {/* Mobile Sticky Bottom Quick-Order Bar (sits cleanly above MobileBottomNav) */}
+      {variantStock > 0 && (
+        <div className="fixed right-0 bottom-[60px] left-0 z-30 mb-[env(safe-area-inset-bottom,0px)] flex items-center justify-between gap-3 border-t border-[var(--peach-line)] bg-[var(--peach-surface)]/95 px-4 py-2.5 shadow-[0_-8px_20px_-10px_rgba(0,0,0,0.25)] backdrop-blur-md md:hidden">
+          <div className="min-w-0">
+            <p className="truncate font-[family-name:var(--font-head)] text-xs font-bold text-[var(--peach-ink)]">
+              {product.nameBn} · সাইজ {selectedSize}
+            </p>
+            <p className="font-[family-name:var(--font-head)] text-sm font-extrabold text-[var(--orange)]">
+              {formatBdtBn(product.price)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleExpressOrder}
+            className="shrink-0 cursor-pointer rounded-full border-b-2 border-[var(--orange)] bg-[#161412] px-5 py-2.5 font-[family-name:var(--font-head)] text-xs font-extrabold tracking-wide text-white"
+          >
+            Buy Now
+          </button>
+        </div>
+      )}
+
       <SizeGuideDialog open={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
-    </>
+      <FitFinderDialog
+        open={fitFinderOpen}
+        onClose={() => setFitFinderOpen(false)}
+        onSelectSize={(size) => {
+          setSelectedSize(size);
+          setQty(1);
+        }}
+      />
+    </MotionConfig>
   );
 }

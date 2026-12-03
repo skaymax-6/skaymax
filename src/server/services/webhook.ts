@@ -23,11 +23,23 @@ export function verifyWebhookHmacSignature(
 
 export function mapProviderStatusToOrderStatus(rawStatus: string): OrderStatus | null {
   const s = rawStatus.trim().toLowerCase();
-  if (s === "delivered" || s === "completed") return "delivered";
-  if (s === "shipped" || s === "in_transit" || s === "dispatched") return "shipped";
+  if (
+    s === "delivered" ||
+    s === "completed" ||
+    s === "delivered_approval_pending" ||
+    s === "partial_delivered" ||
+    s === "partial_delivered_approval_pending"
+  ) {
+    return "delivered";
+  }
+  if (s === "shipped" || s === "in_transit" || s === "dispatched" || s === "in_review" || s === "hold") {
+    return "shipped";
+  }
   if (s === "packed") return "packed";
   if (s === "confirmed") return "confirmed";
   if (s === "returned" || s === "return") return "returned";
-  if (s === "cancelled" || s === "canceled") return "cancelled";
+  if (s === "cancelled" || s === "canceled" || s === "cancelled_approval_pending") {
+    return "cancelled";
+  }
   return null;
 }

@@ -3,8 +3,9 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { motion, MotionConfig } from "motion/react";
-import { Ruler, Truck, Waves } from "lucide-react";
+import { MapPin, PhoneCall } from "lucide-react";
 import { STORE_INFO } from "@/lib/config/business";
+import { toBnDigits } from "@/lib/money";
 
 const LazyFabricStoryScene = dynamic(
   () => import("./FabricStoryScene").then((m) => m.FabricStoryScene),
@@ -14,21 +15,63 @@ const LazyFabricStoryScene = dynamic(
 const REVEAL_PROPS = {
   initial: { opacity: 0, y: 18 },
   whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, amount: 0.2 },
-  transition: { duration: 0.45, ease: "easeOut" as const },
+  viewport: { once: true, amount: 0.15 },
+  transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const },
 };
+
+const ORDER_STEPS = [
+  {
+    num: "০১",
+    title: "পছন্দ করুন",
+    copy: "পাঞ্জাবি বা ইমিরাতি থোব থেকে পছন্দের রঙ ও ডিজাইন বেছে নিন।",
+  },
+  {
+    num: "০২",
+    title: "সাইজ ও ঠিকানা দিন",
+    copy: "M থেকে XXL সাইজ নির্বাচন করে মাত্র ১ মিনিটে অর্ডার ফর্ম পূরণ করুন।",
+  },
+  {
+    num: "০৩",
+    title: "দ্রুত কুরিয়ার ডিসপ্যাচ",
+    copy: `ঢাকায় ${STORE_INFO.deliveryEtaDhakaBn}, সারা দেশে ${STORE_INFO.deliveryEtaOutsideBn}-এ পৌঁছে যাবে।`,
+  },
+  {
+    num: "০৪",
+    title: "হাতে পেয়ে পেমেন্ট",
+    copy: `পণ্য দেখে ক্যাশ অন ডেলিভারিতে পেমেন্ট করুন। প্রয়োজনে ${toBnDigits(STORE_INFO.sizeExchangeDays)} দিনে সাইজ বদল।`,
+  },
+] as const;
+
+const FAQ_ITEMS = [
+  {
+    q: "ডেলিভারি পেতে কত দিন সময় লাগে?",
+    a: `ঢাকার ভেতরে ${STORE_INFO.deliveryEtaDhakaBn} এবং ঢাকার বাইরে সারা বাংলাদেশে ${STORE_INFO.deliveryEtaOutsideBn}-এ ডেলিভারি পৌঁছে যায়।`,
+  },
+  {
+    q: "সাইজ না মিললে কি পরিবর্তন করা যাবে?",
+    a: `হ্যাঁ। পণ্য হাতে পাওয়ার ${toBnDigits(STORE_INFO.sizeExchangeDays)} দিনের মধ্যে অব্যবহৃত ও পরিষ্কার অবস্থায় সহজেই সাইজ বদলে নিতে পারবেন।`,
+  },
+  {
+    q: "আগে কি কোনো টাকা দিতে হবে?",
+    a: "না, সারা বাংলাদেশে ক্যাশ অন ডেলিভারি (COD) সুবিধা রয়েছে — পণ্য হাতে পেয়ে মূল্য পরিশোধ করবেন।",
+  },
+  {
+    q: "অর্ডার ট্র্যাক করব কীভাবে?",
+    a: "অর্ডার কনফার্ম করার পর পাওয়া অর্ডার নম্বর এবং মোবাইল নম্বর দিয়ে যেকোনো সময় Track Order পেজ থেকে লাইভ অবস্থা দেখা যায়।",
+  },
+] as const;
 
 export function HomeEditorialSections() {
   return (
     <MotionConfig reducedMotion="user">
-      {/* Why SkayMax */}
+      {/* Craftsmanship Editorial Split */}
       <motion.section
         id="about"
         {...REVEAL_PROPS}
-        className="mx-auto mt-20 grid max-w-[1100px] grid-cols-1 items-center gap-8 px-[5vw] md:grid-cols-[minmax(0,420px)_1fr] md:gap-16"
+        className="mx-auto mt-20 grid max-w-[1280px] grid-cols-1 items-center gap-10 px-4 sm:px-6 md:grid-cols-[minmax(0,460px)_1fr] md:gap-16 lg:px-8"
       >
-        <div className="mx-auto grid aspect-[1/1.05] w-full max-w-[420px] grid-cols-[1.25fr_1fr] grid-rows-2 gap-3">
-          <div className="row-span-2 overflow-hidden rounded-[14px]">
+        <div className="mx-auto grid aspect-[1/1.05] w-full max-w-[460px] grid-cols-[1.25fr_1fr] grid-rows-2 gap-3">
+          <div className="row-span-2 overflow-hidden bg-[#ece5dc]">
             <Image
               src="/images/why/collar-contrast.webp"
               alt="কলারের কনট্রাস্ট টেক্সচার"
@@ -37,7 +80,7 @@ export function HomeEditorialSections() {
               className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04]"
             />
           </div>
-          <div className="overflow-hidden rounded-[14px]">
+          <div className="overflow-hidden bg-[#ece5dc]">
             <Image
               src="/images/why/cuff-detail.webp"
               alt="কাফের ডিটেইল"
@@ -46,7 +89,7 @@ export function HomeEditorialSections() {
               className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04]"
             />
           </div>
-          <div className="overflow-hidden rounded-[14px]">
+          <div className="overflow-hidden bg-[#ece5dc]">
             <Image
               src="/images/why/fabric-texture.webp"
               alt="কাপড়ের টেক্সচার"
@@ -58,147 +101,192 @@ export function HomeEditorialSections() {
         </div>
 
         <div>
-          <p className="mb-2 font-[family-name:var(--font-head)] text-[13px] font-bold tracking-[0.08em] text-[#b85a00]">
+          <p className="font-[family-name:var(--font-head)] text-[12px] font-bold tracking-[0.2em] text-[#b85a00] uppercase">
             কেন SkayMax
           </p>
-          <h2 className="mb-3.5 font-[family-name:var(--font-head)] text-[clamp(24px,3.2vw,34px)] leading-[1.3] font-bold">
+          <h2 className="mt-1.5 font-[family-name:var(--font-head)] text-[clamp(24px,3.2vw,36px)] leading-[1.28] font-bold text-[var(--peach-ink)]">
             ছোট ডিটেইলেই বড় পার্থক্য
           </h2>
-          <p className="mb-6 text-lg text-[var(--peach-muted)]">
+          <p className="mt-3 text-base leading-relaxed text-[var(--peach-muted)] md:text-lg">
             প্রতিটি পাঞ্জাবির কলার ও কাফে আলাদা টেক্সচারের কনট্রাস্ট কাপড়। রং বাছাই করা হয়
             রোজকার পরার কথা ভেবে, সাদা পায়জামার সাথে যেকোনো দিন মানিয়ে যায়।
           </p>
-          <ul className="grid list-none gap-5 p-0">
-            <li className="flex items-start gap-4">
-              <span className="grid h-12 w-12 flex-none place-items-center rounded-full bg-[#f28a1e]/15 text-[#b85a00]">
-                <Waves className="h-6 w-6" />
-              </span>
-              <div>
-                <strong className="mb-0.5 block font-[family-name:var(--font-head)] text-[17px]">
+
+          <dl className="mt-7 divide-y divide-[var(--peach-line)] border-t border-[var(--peach-line)]">
+            <div className="grid grid-cols-[52px_1fr] gap-3 py-4">
+              <dt className="font-[family-name:var(--font-head)] text-sm font-bold text-[#b85a00]">
+                ০১
+              </dt>
+              <dd>
+                <strong className="block font-[family-name:var(--font-head)] text-base text-[var(--peach-ink)]">
                   নরম কটন ফেব্রিক
                 </strong>
-                <span className="text-base text-[var(--peach-muted)]">
+                <span className="text-sm text-[var(--peach-muted)]">
                   গরমে আরাম, বারবার ধোয়ার পরেও রঙ ও শেপ ঠিক থাকে।
                 </span>
-              </div>
-            </li>
-            <li className="flex items-start gap-4">
-              <span className="grid h-12 w-12 flex-none place-items-center rounded-full bg-[#f28a1e]/15 text-[#b85a00]">
-                <Ruler className="h-6 w-6" />
-              </span>
-              <div>
-                <strong className="mb-0.5 block font-[family-name:var(--font-head)] text-[17px]">
-                  নিখুঁত ফিটিং
+              </dd>
+            </div>
+            <div className="grid grid-cols-[52px_1fr] gap-3 py-4">
+              <dt className="font-[family-name:var(--font-head)] text-sm font-bold text-[#b85a00]">
+                ০২
+              </dt>
+              <dd>
+                <strong className="block font-[family-name:var(--font-head)] text-base text-[var(--peach-ink)]">
+                  নিখুঁত ফিটিং ও সাইজ গ্যারান্টি
                 </strong>
-                <span className="text-base text-[var(--peach-muted)]">
-                  M থেকে XXL পর্যন্ত সাইজ। না লাগলে ৩ দিনের মধ্যে বদল করুন।
+                <span className="text-sm text-[var(--peach-muted)]">
+                  M থেকে XXL পর্যন্ত সাইজ। না লাগলে {toBnDigits(STORE_INFO.sizeExchangeDays)} দিনের মধ্যে বদল করুন।
                 </span>
-              </div>
-            </li>
-            <li className="flex items-start gap-4">
-              <span className="grid h-12 w-12 flex-none place-items-center rounded-full bg-[#f28a1e]/15 text-[#b85a00]">
-                <Truck className="h-6 w-6" />
-              </span>
-              <div>
-                <strong className="mb-0.5 block font-[family-name:var(--font-head)] text-[17px]">
-                  দ্রুত ডেলিভারি
+              </dd>
+            </div>
+            <div className="grid grid-cols-[52px_1fr] gap-3 py-4">
+              <dt className="font-[family-name:var(--font-head)] text-sm font-bold text-[#b85a00]">
+                ০৩
+              </dt>
+              <dd>
+                <strong className="block font-[family-name:var(--font-head)] text-base text-[var(--peach-ink)]">
+                  দ্রুত সারা দেশে ক্যাশ অন ডেলিভারি
                 </strong>
-                <span className="text-base text-[var(--peach-muted)]">
-                  ঢাকায় 1–2 দিন, সারা দেশে 3–4 দিন। ক্যাশ অন ডেলিভারি আছে।
+                <span className="text-sm text-[var(--peach-muted)]">
+                  ঢাকায় {STORE_INFO.deliveryEtaDhakaBn}, সারা দেশে {STORE_INFO.deliveryEtaOutsideBn}।
                 </span>
-              </div>
-            </li>
-          </ul>
+              </dd>
+            </div>
+          </dl>
         </div>
       </motion.section>
 
       <LazyFabricStoryScene />
 
-      {/* Trust Band */}
+      {/* Numbered 4-Step Ordering Strip (Clean editorial, zero emoji boxes) */}
       <motion.section
         id="how"
-        aria-label="আমাদের সুবিধা"
+        aria-label="অর্ডার প্রক্রিয়া"
         {...REVEAL_PROPS}
-        className="mx-auto mt-16 max-w-[1240px] px-[3vw]"
+        className="mx-auto mt-20 max-w-[1280px] border-t border-[var(--peach-line)] px-4 pt-14 sm:px-6 lg:px-8"
       >
-        <div className="grid grid-cols-2 gap-2.5 rounded-[14px] border border-[#edcfb6] bg-[#f7e4d3] p-4.5 md:grid-cols-4">
-          {[
-            { icon: "✅", bg: "bg-[#d9f0e0]", title: "সেরা মানের পণ্য", sub: "যত্নসহকারে বাছাই করা" },
-            { icon: "🚚", bg: "bg-[#dbe9f7]", title: "সারা বাংলাদেশে", sub: "দ্রুত ডেলিভারি" },
-            { icon: "💵", bg: "bg-[#fbe2c8]", title: "ক্যাশ অন ডেলিভারি", sub: "পণ্য দেখে পেমেন্ট" },
-            { icon: "🎧", bg: "bg-[#d6eee7]", title: "কাস্টমার সাপোর্ট", sub: "সবসময় পাশে আছি" },
-          ].map((card, idx) => (
-            <motion.div
-              key={card.title}
+        <div className="mb-10 text-left md:flex md:items-end md:justify-between">
+          <div>
+            <p className="font-[family-name:var(--font-head)] text-[12px] font-bold tracking-[0.2em] text-[#b85a00] uppercase">
+              Simple Process
+            </p>
+            <h2 className="mt-1 font-[family-name:var(--font-head)] text-[clamp(24px,3.2vw,34px)] font-bold text-[var(--peach-ink)]">
+              ১ মিনিটে সহজ অর্ডার প্রক্রিয়া
+            </h2>
+          </div>
+          <p className="mt-2 text-sm text-[var(--peach-muted)] md:mt-0">
+            কোনো অ্যাকাউন্ট বা পাসওয়ার্ডের ঝামেলা নেই
+          </p>
+        </div>
+
+        <ol className="grid list-none grid-cols-1 gap-6 p-0 sm:grid-cols-2 lg:grid-cols-4">
+          {ORDER_STEPS.map((step, idx) => (
+            <motion.li
+              key={step.num}
               initial={{ opacity: 0, y: 14 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.36, delay: idx * 0.06, ease: "easeOut" }}
-              whileHover={{ y: -5 }}
-              className="skx-trust-card flex flex-col items-center rounded-[10px] border border-[#f1d9c4] bg-white px-3.5 py-5 text-center shadow-xs transition-shadow duration-200 hover:shadow-lg"
+              transition={{ duration: 0.35, delay: idx * 0.06, ease: "easeOut" }}
+              className="border-t-2 border-[var(--peach-line)] pt-5 transition-colors hover:border-[var(--orange)]"
             >
-              <span
-                className={`skx-trust-icon mb-2 grid h-10 w-10 place-items-center rounded-full text-xl ${card.bg}`}
-              >
-                {card.icon}
+              <span className="font-[family-name:var(--font-head)] text-2xl font-bold text-[var(--orange)]">
+                {step.num}
               </span>
-              <strong className="font-[family-name:var(--font-head)] text-base text-[#1c1714]">
-                {card.title}
-              </strong>
-              <span className="text-sm text-[#5a4a3e]">{card.sub}</span>
-            </motion.div>
+              <h3 className="mt-2 font-[family-name:var(--font-head)] text-lg font-bold text-[var(--peach-ink)]">
+                {step.title}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--peach-muted)]">
+                {step.copy}
+              </p>
+            </motion.li>
+          ))}
+        </ol>
+      </motion.section>
+
+      {/* Interactive Bengali FAQ Accordion */}
+      <motion.section
+        aria-label="সচরাচর জিজ্ঞাসা"
+        {...REVEAL_PROPS}
+        className="mx-auto mt-20 max-w-[900px] px-4 sm:px-6 lg:px-8"
+      >
+        <div className="mb-8 text-center">
+          <p className="font-[family-name:var(--font-head)] text-[12px] font-bold tracking-[0.2em] text-[#b85a00] uppercase">
+            Questions &amp; Answers
+          </p>
+          <h2 className="mt-1 font-[family-name:var(--font-head)] text-[clamp(22px,3vw,32px)] font-bold text-[var(--peach-ink)]">
+            সচরাচর জিজ্ঞাসা
+          </h2>
+        </div>
+
+        <div className="divide-y divide-[var(--peach-line)] border-y border-[var(--peach-line)]">
+          {FAQ_ITEMS.map((item) => (
+            <details key={item.q} className="group py-1">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-[family-name:var(--font-head)] text-base font-semibold text-[var(--peach-ink)] transition-colors hover:text-[var(--orange)]">
+                <span>{item.q}</span>
+                <span className="text-xl leading-none font-bold text-[var(--orange)] transition-transform duration-200 group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="pb-4 text-sm leading-relaxed text-[var(--peach-muted)]">
+                {item.a}
+              </p>
+            </details>
           ))}
         </div>
       </motion.section>
 
-      {/* Contact Band */}
-      <motion.section
-        id="contact"
-        {...REVEAL_PROPS}
-        className="relative mx-5 mt-16 max-w-[1100px] overflow-hidden rounded-[24px] border border-[#f3e2d2] bg-[radial-gradient(520px_300px_at_94%_0%,rgba(255,255,255,0.7),transparent_62%),#faf0e6] shadow-[0_22px_44px_-32px_rgba(160,90,40,0.28)] md:mx-auto"
-      >
-        <Image
-          src="/images/logo/skaymax-light.webp"
-          alt=""
-          aria-hidden="true"
-          width={300}
-          height={90}
-          className="pointer-events-none absolute -right-5 -bottom-7 h-[150px] w-auto opacity-[0.07]"
-        />
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-5 px-6 py-7 md:px-12">
-          <div>
-            <p className="mb-1 font-[family-name:var(--font-head)] text-[13px] font-bold tracking-[0.08em] text-[#b85a00]">
-              যোগাযোগ
-            </p>
-            <h2 className="mb-1 font-[family-name:var(--font-head)] text-[clamp(20px,2.4vw,28px)] font-bold text-[#1c1714]">
-              পছন্দ হয়েছে? এখনই অর্ডার করুন
-            </h2>
-            <p className="text-base text-[#5a4a3e]">
-              সরাসরি মেসেজ বা কল করুন, আমরা দ্রুত উত্তর দেব।
-            </p>
-            <span className="mt-2.5 inline-block rounded-full bg-[#f6e6d8] px-3 py-1 text-sm text-[#4a3a2e]">
-              📍 {STORE_INFO.addressBn}
-            </span>
-          </div>
+      {/* Signature Obsidian Contact Band */}
+      <div className="mx-auto mt-20 max-w-[1280px] px-4 sm:px-6 lg:px-8">
+        <motion.section
+          id="contact"
+          {...REVEAL_PROPS}
+          className="relative overflow-hidden border-l-[8px] border-[var(--orange)] bg-[#171311] text-white shadow-[0_24px_48px_-24px_rgba(0,0,0,0.55)]"
+        >
+          <Image
+            src="/images/logo/skaymax-dark.webp"
+            alt=""
+            aria-hidden="true"
+            width={300}
+            height={90}
+            className="pointer-events-none absolute -right-4 -bottom-6 h-[150px] w-auto opacity-[0.06]"
+          />
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-6 px-6 py-10 md:px-14">
+            <div className="max-w-[540px]">
+              <p className="mb-1 font-[family-name:var(--font-head)] text-xs font-bold tracking-[0.2em] text-[var(--orange)] uppercase">
+                Direct Concierge
+              </p>
+              <h2 className="font-[family-name:var(--font-head)] text-[clamp(22px,3vw,32px)] font-bold text-white">
+                সরাসরি কথা বলুন বা অর্ডার করুন
+              </h2>
+              <p className="mt-1.5 text-base text-[#d2c9c0]">
+                সাইজ বা কাপড় নিয়ে কোনো প্রশ্ন থাকলে সরাসরি WhatsApp বা কল করুন।
+              </p>
+              <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-[#e7dfd7]">
+                <MapPin className="h-4 w-4 text-[var(--orange)]" />
+                {STORE_INFO.addressBn}
+              </p>
+            </div>
 
-          <div className="flex w-full flex-col gap-2.5 md:w-auto md:flex-row">
-            <a
-              href={`https://wa.me/${STORE_INFO.whatsappNumber}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2.5 rounded-[10px] bg-[#25d366] px-5.5 py-3.5 font-[family-name:var(--font-head)] text-[15px] font-bold text-[#08240f] shadow-[0_12px_26px_-12px_rgba(37,211,102,0.75)] transition-transform hover:-translate-y-0.5"
-            >
-              WhatsApp-এ মেসেজ করুন
-            </a>
-            <a
-              href={`tel:+${STORE_INFO.whatsappNumber}`}
-              className="flex items-center justify-center gap-2.5 rounded-[10px] border-2 border-[#1c1714] px-5.5 py-3.5 font-[family-name:var(--font-head)] text-[15px] font-bold text-[#1c1714] transition-colors hover:bg-[#1c1714] hover:text-white"
-            >
-              কল: {STORE_INFO.phoneDisplay}
-            </a>
+            <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
+              <a
+                href={`https://wa.me/${STORE_INFO.whatsappNumber}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 bg-[#25d366] px-6 py-3.5 font-[family-name:var(--font-head)] text-[15px] font-bold text-[#08240f] transition-transform hover:-translate-y-0.5"
+              >
+                WhatsApp-এ মেসেজ করুন
+              </a>
+              <a
+                href={`tel:+${STORE_INFO.whatsappNumber}`}
+                className="flex items-center justify-center gap-2 border border-white/30 bg-white px-6 py-3.5 font-[family-name:var(--font-head)] text-[15px] font-bold text-[#171311] transition-colors hover:border-[var(--orange)] hover:bg-[var(--orange)]"
+              >
+                <PhoneCall className="h-4 w-4" />
+                কল: {STORE_INFO.phoneDisplay}
+              </a>
+            </div>
           </div>
-        </div>
-      </motion.section>
+        </motion.section>
+      </div>
     </MotionConfig>
   );
 }

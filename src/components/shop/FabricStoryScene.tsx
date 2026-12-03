@@ -61,8 +61,8 @@ export function FabricStoryScene() {
               const tl = gsap.timeline({
                 scrollTrigger: {
                   trigger: containerRef.current,
-                  start: "top 16%",
-                  end: "+=520",
+                  start: "top 14%",
+                  end: "+=480",
                   pin: true,
                   scrub: 0.6,
                 },
@@ -72,7 +72,7 @@ export function FabricStoryScene() {
                 if (i === 0) return;
                 tl.fromTo(
                   card,
-                  { opacity: 0.35, y: 24 },
+                  { opacity: 0.35, y: 20 },
                   { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" },
                   i * 0.4
                 );
@@ -82,7 +82,7 @@ export function FabricStoryScene() {
                 tl.fromTo(
                   img,
                   { scale: 1 },
-                  { scale: 1.08, duration: 0.6, ease: "none" },
+                  { scale: 1.07, duration: 0.6, ease: "none" },
                   i * 0.3
                 );
               });
@@ -107,47 +107,47 @@ export function FabricStoryScene() {
     <section
       ref={containerRef}
       aria-label="কাপড় ও ফিনিশিং স্টোরি"
-      className="mx-auto mt-20 max-w-[1100px] px-[5vw]"
+      className="mx-auto mt-20 max-w-[1280px] border-t border-[var(--peach-line)] px-[4vw] pt-14"
     >
-      <div className="rounded-3xl border border-[#e3d9cc] bg-[var(--peach-surface)] p-6 shadow-xs md:p-10">
-        <div className="mb-8 text-center">
-          <p className="font-[family-name:var(--font-head)] text-xs font-bold tracking-[0.12em] text-[#b85a00] uppercase">
-            Fabric Close-Up Story
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-[family-name:var(--font-head)] text-[12px] font-bold tracking-[0.2em] text-[#b85a00] uppercase">
+            Fabric Close-Up
           </p>
-          <h2 className="mt-1.5 font-[family-name:var(--font-head)] text-[clamp(22px,3vw,32px)] font-bold">
+          <h2 className="mt-1 font-[family-name:var(--font-head)] text-[clamp(24px,3.2vw,34px)] font-bold text-[var(--peach-ink)]">
             প্রতিটি সুতায় প্রিমিয়াম ফিনিশিং
           </h2>
         </div>
+        <p className="max-w-[38ch] text-sm text-[var(--peach-muted)]">
+          কলার, কাফ এবং নরম কটন বুননের নিখুঁত সমন্বয়ে তৈরি প্রতিটি SkayMax পাঞ্জাবি।
+        </p>
+      </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {STORY_FRAMES.map((frame) => (
-            <article
-              key={frame.step}
-              className="skx-story-card overflow-hidden rounded-2xl border border-[#e3d9cc] bg-white shadow-2xs"
-            >
-              <div className="overflow-hidden">
-                <Image
-                  src={frame.img}
-                  alt={frame.alt}
-                  width={360}
-                  height={270}
-                  className="skx-story-img aspect-[4/3] w-full object-cover"
-                />
-              </div>
-              <div className="p-5">
-                <p className="font-[family-name:var(--font-head)] text-xs font-bold text-[#b85a00]">
-                  {frame.step}
-                </p>
-                <h3 className="mt-1 font-[family-name:var(--font-head)] text-lg font-bold">
-                  {frame.title}
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--peach-muted)]">
-                  {frame.copy}
-                </p>
-              </div>
-            </article>
-          ))}
-        </div>
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+        {STORY_FRAMES.map((frame) => (
+          <article key={frame.step} className="skx-story-card group">
+            <div className="overflow-hidden bg-[#ece5dc]">
+              <Image
+                src={frame.img}
+                alt={frame.alt}
+                width={360}
+                height={270}
+                className="skx-story-img aspect-[4/3] w-full object-cover"
+              />
+            </div>
+            <div className="pt-4">
+              <p className="font-[family-name:var(--font-head)] text-xs font-bold tracking-wider text-[#b85a00]">
+                {frame.step}
+              </p>
+              <h3 className="mt-1 font-[family-name:var(--font-head)] text-lg font-bold text-[var(--peach-ink)]">
+                {frame.title}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--peach-muted)]">
+                {frame.copy}
+              </p>
+            </div>
+          </article>
+        ))}
       </div>
     </section>
   );

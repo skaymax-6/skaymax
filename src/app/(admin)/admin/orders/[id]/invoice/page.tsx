@@ -11,15 +11,17 @@ import { db, orderItems, orders } from "@/server/db";
 
 interface InvoicePageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ format?: string }>;
 }
 
-async function InvoiceContent({ params }: InvoicePageProps) {
+async function InvoiceContent({ params, searchParams }: InvoicePageProps) {
   const actor = await getServerAuthSession();
   if (!actor || !hasAdminOrStaffRole(actor.role)) {
-    redirect("/admin/login");
+    redirect("/admin");
   }
 
-  const { id } = await params;
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const isThermalLabel = sp.format === "label";
   const [order] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
   if (!order) {
     notFound();
@@ -30,13 +32,92 @@ async function InvoiceContent({ params }: InvoicePageProps) {
     .from(orderItems)
     .where(eq(orderItems.orderId, order.id));
 
+  if (isThermalLabel) {
+    return (
+      <main className="min-h-screen bg-[#f4f4f2] px-4 py-8 text-[#141414] print:bg-white print:p-0">
+        <div className="mx-auto mb-4 flex max-w-[420px] items-center justify-between gap-2 print:hidden">
+          <Link href="/admin/orders" className="text-xs font-semibold underline">
+            ← অর্ডার তালিকা
+          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/admin/orders/${order.id}/invoice`}
+              className="rounded border border-[#dcdcd8] bg-white px-2.5 py-1 text-xs font-bold"
+            >
+              A4 ইনভয়েস
+            </Link>
+            <PrintInvoiceButton />
+          </div>
+        </div>
+
+        <article className="mx-auto max-w-[384px] border-2 border-[#141414] bg-white p-4 font-sans print:max-w-none print:border">
+          <div className="flex items-center justify-between border-b-2 border-[#141414] pb-2.5">
+            <div>
+              <p className="font-[family-name:var(--font-head)] text-base font-black tracking-wide">
+                SKAYMAX
+              </p>
+              <p className="text-[11px] font-semibold">{STORE_INFO.phoneDisplay}</p>
+            </div>
+            <div className="text-right">
+              <p className="font-[family-name:var(--font-head)] text-lg font-black">
+                #{order.orderNo}
+              </p>
+              <p className="text-[10px] font-bold uppercase">{order.paymentMethod}</p>
+            </div>
+          </div>
+
+          <div className="border-b border-dashed border-[#141414] py-3">
+            <p className="text-[10px] font-bold tracking-wider uppercase">প্রাপক (Recipient)</p>
+            <p className="text-sm font-extrabold">{order.customerName}</p>
+            <p className="text-sm font-bold">{order.phone}</p>
+            <p className="mt-1 text-xs leading-snug">
+              {order.address}, <strong>{order.district}</strong>
+            </p>
+            {order.courierTrackingCode && (
+              <p className="mt-1.5 inline-block border border-[#141414] px-2 py-0.5 font-mono text-[11px] font-bold">
+                STEADFAST: {order.courierTrackingCode}
+                {order.courierConsignmentId ? ` (CID ${order.courierConsignmentId})` : ""}
+              </p>
+            )}
+          </div>
+
+          <div className="border-b border-dashed border-[#141414] py-2.5 text-xs">
+            <p className="mb-1 text-[10px] font-bold uppercase">পণ্য</p>
+            {items.map((item) => (
+              <div key={item.id} className="flex justify-between">
+                <span>
+                  {item.nameSnapshot} ({item.sizeSnapshot}) × {toBnDigits(item.qty)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between pt-3">
+            <span className="text-xs font-bold uppercase">COD সংগ্রহ</span>
+            <span className="font-[family-name:var(--font-head)] text-xl font-black">
+              {formatBdtBn(order.total)}
+            </span>
+          </div>
+        </article>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#f4f4f2] px-4 py-8 text-[#141414] print:bg-white print:p-0">
       <div className="mx-auto mb-4 flex max-w-[720px] items-center justify-between print:hidden">
         <Link href="/admin/orders" className="text-sm font-semibold underline">
           ← অর্ডার তালিকায় ফিরুন
         </Link>
-        <PrintInvoiceButton />
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/admin/orders/${order.id}/invoice?format=label`}
+            className="rounded-lg border border-[#dcdcd8] bg-white px-3 py-2 text-xs font-bold hover:border-[var(--orange)]"
+          >
+            4×6 থার্মাল লেবেল
+          </Link>
+          <PrintInvoiceButton />
+        </div>
       </div>
 
       <article className="mx-auto max-w-[720px] rounded-xl border border-[#dcdcd8] bg-white p-8 shadow-sm print:border-0 print:shadow-none">
@@ -72,6 +153,12 @@ async function InvoiceContent({ params }: InvoicePageProps) {
           <p>
             ঠিকানা: {order.address}, {order.district}
           </p>
+          {order.courierTrackingCode && (
+            <p className="mt-1 inline-flex w-fit items-center gap-2 rounded bg-[#f4f4f2] px-2.5 py-1 font-mono text-xs font-bold">
+              <span>Steadfast Tracking ID: {order.courierTrackingCode}</span>
+              {order.courierConsignmentId && <span>· CID: {order.courierConsignmentId}</span>}
+            </p>
+          )}
         </section>
 
         <table className="mt-6 w-full border-collapse text-left text-sm">
@@ -125,7 +212,7 @@ async function InvoiceContent({ params }: InvoicePageProps) {
 export default function AdminInvoicePage(props: InvoicePageProps) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#f4f4f2]" />}>
-      <InvoiceContent params={props.params} />
+      <InvoiceContent params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, MotionConfig } from "motion/react";
-import { PackageCheck, Search } from "lucide-react";
+import { ExternalLink, PackageCheck, Search, Truck } from "lucide-react";
 import type { OrderStatus } from "@/lib/config/business";
 import { formatBdtBn, toBnDigits } from "@/lib/money";
 import type { TrackedOrderView } from "@/server/services/orders";
@@ -142,6 +142,28 @@ export function OrderTrackClient({
                 {STATUS_LABEL_BN[order.status]}
               </span>
             </div>
+
+            {order.courierTrackingCode && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3d9cc] bg-white px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Truck className="h-4 w-4 text-[#b85a00]" />
+                  <span className="font-semibold">
+                    কুরিয়ার: {order.courierProvider === "steadfast" ? "Steadfast Courier" : order.courierProvider}
+                  </span>
+                  <span className="rounded bg-[#faf7f3] px-2 py-0.5 font-mono text-xs font-bold text-[#141414]">
+                    Tracking ID: {order.courierTrackingCode}
+                  </span>
+                </div>
+                <a
+                  href={`https://steadfast.com.bd/t/${encodeURIComponent(order.courierTrackingCode)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#161412] px-3.5 py-1.5 font-[family-name:var(--font-head)] text-xs font-bold text-white transition-colors hover:bg-[var(--orange)] hover:text-[#141414]"
+                >
+                  Steadfast লাইভ ট্র্যাক <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            )}
 
             <div className="mt-5 grid gap-6 md:grid-cols-2">
               <div>

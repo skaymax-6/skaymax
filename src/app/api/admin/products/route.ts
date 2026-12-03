@@ -22,6 +22,9 @@ const createProductSchema = z.object({
   cardImageUrl: z.string().trim().min(1),
   fullImageUrl: z.string().trim().min(1),
   isActive: z.boolean().optional().default(true),
+  isNewArrival: z.boolean().optional().default(true),
+  isFeatured: z.boolean().optional().default(false),
+  showInHero: z.boolean().optional().default(true),
   stockBySize: z.record(z.enum(PRODUCT_SIZES), z.coerce.number().int().min(0)).optional(),
 });
 
@@ -45,6 +48,9 @@ export async function GET() {
         price: products.price,
         colorTags: products.colorTags,
         searchKeywords: products.searchKeywords,
+        isNewArrival: products.isNewArrival,
+        isFeatured: products.isFeatured,
+        showInHero: products.showInHero,
         isActive: products.isActive,
         createdAt: products.createdAt,
       })
@@ -126,6 +132,9 @@ export async function POST(request: NextRequest) {
           price: data.price,
           colorTags: data.colorTags,
           searchKeywords: data.searchKeywords,
+          isNewArrival: data.isNewArrival,
+          isFeatured: data.isFeatured,
+          showInHero: data.showInHero,
           isActive: data.isActive,
         })
         .returning();

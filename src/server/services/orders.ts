@@ -61,6 +61,9 @@ export interface TrackedOrderView {
   deliveryFee: number;
   total: number;
   paymentMethod: string;
+  courierProvider: string | null;
+  courierTrackingCode: string | null;
+  courierStatus: string | null;
   createdAt: string;
   items: Array<{
     nameSnapshot: string;
@@ -315,6 +318,16 @@ export async function createOrderAtomic(
             district: summary.district,
           },
         },
+        {
+          name: "meta_capi_purchase",
+          data: {
+            type: "meta_capi_purchase",
+            orderId: summary.id,
+            orderNo: summary.orderNo,
+            phone: summary.phone,
+            total: summary.total,
+          },
+        },
       ]);
     } catch (err) {
       // Never fail a committed order because Redis/BullMQ queue is offline.
@@ -326,14 +339,21 @@ export async function createOrderAtomic(
 }
 
 /**
- * Transitions an order status and restocks variants EXACTLY ONCE if transitioning
- * to 'cancelled' or 'returned' (guarded by `restocked_at IS NULL`).
+ * Transitions an order status and keeps inventory synchronized:
+ * - Transitioning to 'cancelled' or 'returned' restocks variants EXACTLY ONCE (`restocked_at IS NULL`).
+ * - Transitioning back from 'cancelled'/'returned' to an active/completed status atomically
+ *   re-deducts the ordered quantity from variants and clears `restocked_at`.
  */
 export async function updateOrderStatusWithRestock(
   orderId: string,
   nextStatus: OrderStatus,
   note?: string
-): Promise<{ status: OrderStatus; restocked: boolean }> {
+): Promise<{
+  status: OrderStatus;
+  restocked: boolean;
+  deducted: boolean;
+  balanceAdded: boolean;
+}> {
   return db.transaction(async (tx) => {
     const [existing] = await tx
       .select()
@@ -346,7 +366,9 @@ export async function updateOrderStatusWithRestock(
     }
 
     let restocked = false;
+    let deducted = false;
     const shouldRestock = nextStatus === "cancelled" || nextStatus === "returned";
+    const balanceAdded = nextStatus === "delivered" && existing.status !== "delivered";
 
     if (shouldRestock && existing.restockedAt === null) {
       const [marked] = await tx
@@ -377,6 +399,45 @@ export async function updateOrderStatusWithRestock(
         }
         restocked = true;
       }
+    } else if (!shouldRestock && existing.restockedAt !== null) {
+      const items = await tx
+        .select({
+          variantId: orderItems.variantId,
+          nameSnapshot: orderItems.nameSnapshot,
+          sizeSnapshot: orderItems.sizeSnapshot,
+          qty: orderItems.qty,
+        })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, orderId))
+        .orderBy(asc(orderItems.variantId));
+
+      for (const item of items) {
+        const [updatedVariant] = await tx
+          .update(variants)
+          .set({
+            stock: sql`${variants.stock} - ${item.qty}`,
+          })
+          .where(and(eq(variants.id, item.variantId), gte(variants.stock, item.qty)))
+          .returning({ id: variants.id });
+
+        if (!updatedVariant) {
+          throw new OrderError(
+            "OUT_OF_STOCK",
+            409,
+            `${item.nameSnapshot} (সাইজ ${item.sizeSnapshot}) পুনরায় কনফার্ম করার জন্য পর্যাপ্ত স্টক নেই।`
+          );
+        }
+      }
+
+      await tx
+        .update(orders)
+        .set({
+          status: nextStatus,
+          restockedAt: null,
+        })
+        .where(eq(orders.id, orderId));
+
+      deducted = true;
     } else {
       await tx
         .update(orders)
@@ -384,13 +445,21 @@ export async function updateOrderStatusWithRestock(
         .where(eq(orders.id, orderId));
     }
 
+    const defaultNote = restocked
+      ? "অর্ডার বাতিল/রিটার্ন হওয়ায় স্টক পুনরায় যোগ করা হয়েছে।"
+      : deducted
+        ? "অর্ডার পুনরায় সক্রিয় হওয়ায় স্টক থেকে কমানো হয়েছে।"
+        : balanceAdded
+          ? "অর্ডার সম্পন্ন (Delivered) ও অর্ডার ব্যালেন্সে যোগ হয়েছে।"
+          : null;
+
     await tx.insert(orderEvents).values({
       orderId,
       status: nextStatus,
-      note: note ?? (restocked ? "স্টক পুনরায় যোগ করা হয়েছে।" : null),
+      note: note || defaultNote,
     });
 
-    return { status: nextStatus, restocked };
+    return { status: nextStatus, restocked, deducted, balanceAdded };
   });
 }
 
@@ -441,6 +510,9 @@ export async function trackOrderByNoAndPhone(
     deliveryFee: order.deliveryFee,
     total: order.total,
     paymentMethod: order.paymentMethod,
+    courierProvider: order.courierProvider,
+    courierTrackingCode: order.courierTrackingCode,
+    courierStatus: order.courierStatus,
     createdAt: order.createdAt.toISOString(),
     items,
     events: events.map((ev) => ({

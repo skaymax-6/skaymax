@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { ProductDetailClient } from "@/components/shop/ProductDetailClient";
 import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
@@ -35,6 +36,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 }
 
 async function ProductDetailContent({ params, searchParams }: ProductPageProps) {
+  await connection();
   const { slug } = await params;
   const sp = await searchParams;
   const initialSize = PRODUCT_SIZES.includes(sp.size as ProductSize)
@@ -84,12 +86,12 @@ async function ProductDetailContent({ params, searchParams }: ProductPageProps) 
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-2 text-sm text-[var(--peach-muted)]">
-        <Link href="/" className="hover:underline">
+      <nav aria-label="Breadcrumb" className="mb-8 flex flex-wrap items-center gap-2 border-b border-[var(--peach-line)] pb-4 text-xs font-medium text-[var(--peach-muted)]">
+        <Link href="/" className="hover:text-[var(--peach-ink)] hover:underline">
           হোম
         </Link>
         <span>/</span>
-        <Link href={`/products?category=${product.categorySlug}`} className="hover:underline">
+        <Link href={`/products?category=${product.categorySlug}`} className="hover:text-[var(--peach-ink)] hover:underline">
           {product.categoryNameBn}
         </Link>
         <span>/</span>
@@ -99,11 +101,24 @@ async function ProductDetailContent({ params, searchParams }: ProductPageProps) 
       <ProductDetailClient product={product} initialSize={initialSize} />
 
       {related.length > 0 && (
-        <section className="mt-20">
-          <h2 className="mb-6 font-[family-name:var(--font-head)] text-2xl font-bold">
-            আরও দেখুন
-          </h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <section className="mt-24 border-t border-[var(--peach-line)] pt-12">
+          <div className="mb-7 flex items-end justify-between gap-4">
+            <div>
+              <p className="font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.2em] text-[#b85a00] uppercase">
+                You May Also Like
+              </p>
+              <h2 className="mt-1 font-[family-name:var(--font-head)] text-2xl font-bold text-[var(--peach-ink)]">
+                আরও দেখুন
+              </h2>
+            </div>
+            <Link
+              href={`/products?category=${product.categorySlug}`}
+              className="font-[family-name:var(--font-head)] text-xs font-bold text-[var(--peach-ink)] hover:text-[var(--orange)]"
+            >
+              সব দেখুন →
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 sm:gap-x-6">
             {related.map((item) => (
               <ProductCard key={item.id} product={item} />
             ))}
@@ -116,12 +131,12 @@ async function ProductDetailContent({ params, searchParams }: ProductPageProps) 
 
 export default function ProductPage(props: ProductPageProps) {
   return (
-    <main className="mx-auto max-w-[1200px] px-[4vw] py-8">
+    <main className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
       <Suspense
         fallback={
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-            <div className="aspect-[1145/1374] animate-pulse rounded-2xl bg-[#f0e5d8]" />
-            <div className="h-[420px] animate-pulse rounded-2xl bg-[#f0e5d8]" />
+            <div className="aspect-[4/5] animate-pulse bg-[#ece3d8]" />
+            <div className="h-[460px] animate-pulse bg-[#ece3d8]" />
           </div>
         }
       >

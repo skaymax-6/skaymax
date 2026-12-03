@@ -21,4 +21,7 @@ export interface CatalogProductDto {
   fullImageUrl: string;
   variants: CatalogVariantDto[];
   inStock: boolean;
+  isNewArrival?: boolean;
+  isFeatured?: boolean;
+  showInHero?: boolean;
 }

@@ -6,9 +6,19 @@ import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 
 function createAuth() {
+  const siteUrl = process.env.SITE_URL?.trim() || "http://localhost:3000";
+  const isHttps = siteUrl.startsWith("https://");
+  const trustedOrigins = Array.from(
+    new Set([
+      siteUrl,
+      ...(isHttps ? [] : ["http://localhost:3000", "http://127.0.0.1:3000"]),
+    ])
+  );
+
   return betterAuth({
     appName: "SkayMax",
-    baseURL: process.env.SITE_URL ?? "http://localhost:3000",
+    baseURL: siteUrl,
+    trustedOrigins,
     secret: process.env.AUTH_SECRET,
     database: drizzleAdapter(db, {
       provider: "pg",
@@ -39,7 +49,7 @@ function createAuth() {
       database: {
         generateId: "uuid",
       },
-      useSecureCookies: process.env.NODE_ENV === "production",
+      useSecureCookies: isHttps,
     },
     plugins: [
       twoFactor({

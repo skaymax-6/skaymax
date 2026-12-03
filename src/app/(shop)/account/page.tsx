@@ -67,7 +67,7 @@ async function AccountContent() {
 
 export default function AccountPage() {
   return (
-    <main className="px-[4vw] py-10">
+    <main className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 lg:px-8">
       <Suspense fallback={<div className="mx-auto h-[260px] max-w-[640px] animate-pulse rounded-2xl bg-[#f0e5d8]" />}>
         <AccountContent />
       </Suspense>

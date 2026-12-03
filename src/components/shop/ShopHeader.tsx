@@ -11,6 +11,7 @@ import { formatBdtBn } from "@/lib/money";
 import { useCartStore } from "@/features/cart/store";
 import type { CatalogProductDto } from "@/features/catalog/types";
 import { CartDrawer } from "./CartDrawer";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function ShopHeader() {
   const router = useRouter();
@@ -95,8 +96,24 @@ export function ShopHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#eadfd2] bg-white/95 backdrop-blur-md">
-      <div className="mx-auto grid max-w-[1320px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 px-4 py-2.5 md:grid-cols-[auto_minmax(260px,1fr)_auto] md:gap-8 md:px-6 md:py-3">
+    <header className="sticky top-0 z-40 border-b border-[var(--peach-line)] bg-[var(--peach-surface)]/95 text-[var(--peach-ink)] backdrop-blur-md">
+      {/* Top Promo Announcement Bar */}
+      <div className="bg-[#161616] py-1.5 text-center text-xs font-medium text-[#f2f2f0]">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 sm:px-6 lg:px-8">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" aria-hidden="true" />
+            সারা বাংলাদেশে ক্যাশ অন ডেলিভারি
+          </span>
+          <span className="hidden text-white/35 sm:inline">|</span>
+          <span className="hidden sm:inline">৩ দিনে সহজ সাইজ বদল</span>
+          <span className="hidden text-white/35 md:inline">|</span>
+          <Link href="/track" className="font-semibold text-[var(--orange)] hover:underline">
+            অর্ডার ট্র্যাক করুন →
+          </Link>
+        </div>
+      </div>
+
+      <div className="mx-auto grid max-w-[1280px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 px-4 pt-2.5 pb-3 sm:px-6 md:grid-cols-[auto_minmax(260px,1fr)_auto] md:gap-8 md:py-3 lg:px-8">
         <Link href="/" aria-label="SkayMax home" className="order-1 justify-self-start">
           <Image
             src="/images/logo/skaymax-light.webp"
@@ -104,7 +121,15 @@ export function ShopHeader() {
             width={202}
             height={60}
             priority
-            className="h-[46px] w-auto md:h-[56px]"
+            className="h-[46px] w-auto md:h-[56px] [html[data-theme='dark']_&]:hidden"
+          />
+          <Image
+            src="/images/logo/skaymax-dark.webp"
+            alt="SkayMax"
+            width={202}
+            height={60}
+            priority
+            className="hidden h-[46px] w-auto md:h-[56px] [html[data-theme='dark']_&]:block"
           />
         </Link>
 
@@ -178,13 +203,14 @@ export function ShopHeader() {
           </AnimatePresence>
         </div>
 
-        <div className="order-2 flex items-center gap-4 justify-self-end md:order-3 md:gap-6">
+        <div className="order-2 flex items-center gap-2 justify-self-end sm:gap-3.5 md:order-3 md:gap-5">
+          <ThemeToggle />
           <a
             href={`tel:+${STORE_INFO.whatsappNumber}`}
-            className="flex items-center gap-2.5 text-[#1c1714] transition-opacity hover:opacity-80"
+            className="flex items-center gap-2 text-[var(--peach-ink)] transition-opacity hover:opacity-80"
           >
-            <span className="grid h-8 w-8 place-items-center text-[#b8651b]">
-              <Phone className="h-6 w-6" />
+            <span className="grid h-9 w-9 place-items-center text-[#b8651b]">
+              <Phone className="h-[22px] w-[22px]" />
             </span>
             <span className="hidden leading-tight sm:grid">
               <b className="font-[family-name:var(--font-head)] text-[15px] font-bold">
@@ -200,16 +226,16 @@ export function ShopHeader() {
             type="button"
             onClick={() => setCartOpen(true)}
             aria-label="Cart"
-            className="relative flex cursor-pointer items-center gap-2.5 text-left text-[#1c1714] transition-opacity hover:opacity-80"
+            className="relative flex cursor-pointer items-center gap-2 text-left text-[var(--peach-ink)] transition-opacity hover:opacity-80"
           >
             <span
               key={lastAddedAt}
-              className={`relative grid h-8 w-8 place-items-center text-[#b8651b] ${
+              className={`relative grid h-9 w-9 place-items-center text-[#b8651b] ${
                 lastAddedAt > 0 ? "skx-cart-bump" : ""
               }`}
             >
-              <ShoppingBag className="h-6 w-6" />
-              <span className="absolute -top-1.5 -right-2 min-w-[20px] rounded-full bg-[var(--red)] px-1 text-center font-[family-name:var(--font-head)] text-[11px] leading-[20px] font-bold text-white">
+              <ShoppingBag className="h-[22px] w-[22px]" />
+              <span className="absolute -top-0.5 -right-1 min-w-[19px] rounded-full bg-[var(--red)] px-1 text-center font-[family-name:var(--font-head)] text-[11px] leading-[19px] font-bold text-white">
                 {totalQty}
               </span>
             </span>
@@ -229,10 +255,10 @@ export function ShopHeader() {
               onClick={() => setAccOpen((v) => !v)}
               aria-expanded={accOpen}
               aria-haspopup="true"
-              className="flex cursor-pointer items-center gap-2.5 text-left text-[#1c1714] transition-opacity hover:opacity-80"
+              className="flex cursor-pointer items-center gap-2 text-left text-[var(--peach-ink)] transition-opacity hover:opacity-80"
             >
-              <span className="grid h-8 w-8 place-items-center text-[#b8651b]">
-                <User className="h-6 w-6" />
+              <span className="grid h-9 w-9 place-items-center text-[#b8651b]">
+                <User className="h-[22px] w-[22px]" />
               </span>
               <span className="hidden leading-tight sm:grid">
                 <b className="font-[family-name:var(--font-head)] text-[15px] font-bold">
@@ -299,35 +325,42 @@ export function ShopHeader() {
 
       <nav
         aria-label="Main menu"
-        className="mx-auto flex max-w-[1290px] items-center justify-start gap-6 overflow-x-auto border-t border-[#e6dccf] px-4 py-3 whitespace-nowrap md:justify-center md:gap-9"
+        className="mx-auto hidden max-w-[1280px] items-center justify-center gap-9 border-t border-[var(--peach-line)] px-4 py-3 whitespace-nowrap sm:px-6 md:flex lg:px-8"
       >
         <Link
           href="/#collection"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[#1c1714] uppercase transition-colors hover:border-[var(--orange)]"
+          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
         >
           Collection
         </Link>
         <Link
+          href="/new-arrivals"
+          className="inline-flex items-center gap-1.5 border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
+        >
+          <span>New Arrivals</span>
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" aria-hidden="true" />
+        </Link>
+        <Link
           href="/products?category=panjabi"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[#1c1714] uppercase transition-colors hover:border-[var(--orange)]"
+          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
         >
           All Panjabi
         </Link>
         <Link
           href="/products?category=emirati-thobe"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[#1c1714] uppercase transition-colors hover:border-[var(--orange)]"
+          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
         >
           Emirati Thobe
         </Link>
         <Link
           href="/about"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[#1c1714] uppercase transition-colors hover:border-[var(--orange)]"
+          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
         >
           About Us
         </Link>
         <Link
           href="/contact"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[#1c1714] uppercase transition-colors hover:border-[var(--orange)]"
+          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
         >
           Contact
         </Link>

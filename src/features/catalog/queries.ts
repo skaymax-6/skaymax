@@ -9,6 +9,7 @@ export interface CatalogFilterOptions {
   size?: ProductSize;
   color?: string;
   q?: string;
+  newArrivalOnly?: boolean;
   sort?: "default" | "price_asc" | "price_desc";
   page?: number;
   limit?: number;
@@ -29,6 +30,67 @@ interface CachedProductMeta {
 }
 
 const SIZE_ORDER = new Map<string, number>(PRODUCT_SIZES.map((s, idx) => [s, idx]));
+
+const BANGLISH_SYNONYMS: Record<string, string[]> = {
+  kalo: ["কালো", "ব্ল্যাক", "black"],
+  kala: ["কালো", "ব্ল্যাক", "black"],
+  sada: ["সাদা", "white"],
+  shada: ["সাদা", "white"],
+  panjabi: ["পাঞ্জাবি", "panjabi"],
+  panjabe: ["পাঞ্জাবি", "panjabi"],
+  punjabi: ["পাঞ্জাবি", "panjabi"],
+  thobe: ["থোব", "ইমিরাতি থোব", "thobe"],
+  thob: ["থোব", "ইমিরাতি থোব", "thobe"],
+  jubba: ["থোব", "ইমিরাতি থোব", "thobe"],
+  jubbah: ["থোব", "ইমিরাতি থোব", "thobe"],
+  emirati: ["ইমিরাতি", "emirati"],
+  nevi: ["নেভি", "navy", "ব্লু"],
+  nil: ["ব্লু", "blue", "নেভি"],
+  blu: ["ব্লু", "blue"],
+  sabuj: ["গ্রিন", "green"],
+  sobuj: ["গ্রিন", "green"],
+  dhusar: ["গ্রে", "grey", "gray"],
+  gre: ["গ্রে", "grey", "gray"],
+  beguni: ["প্লাম", "plum"],
+};
+
+function editDistanceAtMostOne(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+    } else {
+      if (++edits > 1) return false;
+      if (a.length > b.length) i++;
+      else if (b.length > a.length) j++;
+      else {
+        i++;
+        j++;
+      }
+    }
+  }
+  if (i < a.length || j < b.length) edits++;
+  return edits <= 1;
+}
+
+function tokenMatchesHaystack(token: string, haystack: string, haystackWords: string[]): boolean {
+  if (haystack.includes(token)) return true;
+
+  const synonyms = BANGLISH_SYNONYMS[token];
+  if (synonyms && synonyms.some((syn) => haystack.includes(syn))) {
+    return true;
+  }
+
+  if (token.length >= 4 && /^[a-z0-9-]+$/.test(token)) {
+    return haystackWords.some((w) => w.length >= 4 && editDistanceAtMostOne(token, w));
+  }
+
+  return false;
+}
 
 function sortVariants(list: CatalogVariantDto[]): CatalogVariantDto[] {
   return [...list].sort((a, b) => (SIZE_ORDER.get(a.size) ?? 99) - (SIZE_ORDER.get(b.size) ?? 99));
@@ -66,7 +128,14 @@ export function matchesProductFilters(
     ]
       .join(" ")
       .toLowerCase();
-    if (!haystack.includes(query)) return false;
+
+    if (haystack.includes(query)) return true;
+
+    const tokens = query.split(/\s+/).filter(Boolean);
+    const haystackWords = haystack.split(/[\s+/·,-]+/).filter(Boolean);
+    if (!tokens.every((token) => tokenMatchesHaystack(token, haystack, haystackWords))) {
+      return false;
+    }
   }
 
   return true;
@@ -127,7 +196,7 @@ export async function invalidateProductCache(slug?: string): Promise<void> {
     if (slug) {
       await redis.del(REDIS_KEYS.product(slug));
     }
-    const keys = await redis.keys("products:list:*");
+    const keys = await redis.keys(`${REDIS_KEYS.productListPrefix()}*`);
     if (keys.length > 0) {
       await redis.del(...keys);
     }
@@ -151,6 +220,9 @@ export async function getAllActiveProducts(
       price: products.price,
       colorTags: products.colorTags,
       searchKeywords: products.searchKeywords,
+      isNewArrival: products.isNewArrival,
+      isFeatured: products.isFeatured,
+      showInHero: products.showInHero,
     })
     .from(products)
     .innerJoin(categories, eq(products.categoryId, categories.id))
@@ -212,10 +284,15 @@ export async function getAllActiveProducts(
       fullImageUrl: fullImg?.url ?? "/images/products/n1-full.webp",
       variants: prodVariants,
       inStock,
+      isNewArrival: row.isNewArrival,
+      isFeatured: row.isFeatured,
+      showInHero: row.showInHero,
     };
   });
 
-  const filtered = hydrated.filter((item) => matchesProductFilters(item, filters));
+  const filtered = hydrated
+    .filter((item) => (!filters.newArrivalOnly || item.isNewArrival))
+    .filter((item) => matchesProductFilters(item, filters));
   const sorted = sortCatalogProducts(filtered, filters.sort ?? "default");
 
   const page = Math.max(1, filters.page ?? 1);
@@ -250,6 +327,9 @@ export async function getProductBySlug(
       price: products.price,
       colorTags: products.colorTags,
       searchKeywords: products.searchKeywords,
+      isNewArrival: products.isNewArrival,
+      isFeatured: products.isFeatured,
+      showInHero: products.showInHero,
       isActive: products.isActive,
     })
     .from(products)
@@ -316,6 +396,9 @@ export async function getProductBySlug(
     fullImageUrl: cachedMeta.fullImageUrl,
     variants: prodVariants,
     inStock: prodVariants.some((v) => v.stock > 0),
+    isNewArrival: row.isNewArrival,
+    isFeatured: row.isFeatured,
+    showInHero: row.showInHero,
   };
 
   const { items: categorySiblings } = await getAllActiveProducts({

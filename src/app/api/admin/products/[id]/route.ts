@@ -1,16 +1,20 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { PRODUCT_SIZES } from "@/lib/config/business";
 import { authErrorResponse, requireStaffOrAdmin } from "@/features/auth/server";
 import { invalidateProductCache } from "@/features/catalog/queries";
-import { db, productImages, products, variants } from "@/server/db";
+import { db, productImages, products, stockAlerts, variants } from "@/server/db";
+import { getNotificationQueue } from "@/server/queue";
 
 const patchProductSchema = z.object({
   nameBn: z.string().trim().min(2).max(160).optional(),
   descriptionBn: z.string().trim().max(500).nullable().optional(),
   price: z.coerce.number().int().positive("দাম ০ থেকে বেশি হতে হবে।").optional(),
   isActive: z.boolean().optional(),
+  isNewArrival: z.boolean().optional(),
+  isFeatured: z.boolean().optional(),
+  showInHero: z.boolean().optional(),
   colorTags: z.array(z.string().trim().min(1)).optional(),
   searchKeywords: z.string().trim().max(300).optional(),
   cardImageUrl: z.string().trim().min(1).optional(),
@@ -76,6 +80,9 @@ export async function PATCH(
           ...(data.descriptionBn !== undefined ? { descriptionBn: data.descriptionBn } : {}),
           ...(data.price !== undefined ? { price: data.price } : {}),
           ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+          ...(data.isNewArrival !== undefined ? { isNewArrival: data.isNewArrival } : {}),
+          ...(data.isFeatured !== undefined ? { isFeatured: data.isFeatured } : {}),
+          ...(data.showInHero !== undefined ? { showInHero: data.showInHero } : {}),
           ...(data.colorTags !== undefined ? { colorTags: data.colorTags } : {}),
           ...(data.searchKeywords !== undefined ? { searchKeywords: data.searchKeywords } : {}),
         })
@@ -126,24 +133,69 @@ export async function PATCH(
         }
       }
 
+      const restockedSizes: string[] = [];
       if (data.variants) {
+        const currentVariants = await tx
+          .select({ size: variants.size, stock: variants.stock })
+          .from(variants)
+          .where(eq(variants.productId, id));
+        const prevStockBySize = new Map(currentVariants.map((v) => [v.size, v.stock]));
+
         for (const v of data.variants) {
+          const prevStock = prevStockBySize.get(v.size) ?? 0;
           await tx
             .update(variants)
             .set({ stock: v.stock })
             .where(and(eq(variants.productId, id), eq(variants.size, v.size)));
+          if (prevStock <= 0 && v.stock > 0) {
+            restockedSizes.push(v.size);
+          }
         }
       }
 
-      return row;
+      return { row, restockedSizes };
     });
 
     if (!updated) {
       return NextResponse.json({ error: "পণ্যটি পাওয়া যায়নি।" }, { status: 404 });
     }
 
-    await invalidateProductCache(updated.slug);
-    return NextResponse.json({ product: updated });
+    if (updated.restockedSizes.length > 0) {
+      try {
+        const waiting = await db
+          .update(stockAlerts)
+          .set({ status: "notified", notifiedAt: new Date() })
+          .where(
+            and(
+              eq(stockAlerts.productId, updated.row.id),
+              eq(stockAlerts.status, "waiting"),
+              inArray(stockAlerts.size, updated.restockedSizes)
+            )
+          )
+          .returning({ phone: stockAlerts.phone, size: stockAlerts.size });
+
+        if (waiting.length > 0) {
+          const queue = getNotificationQueue();
+          await queue.addBulk(
+            waiting.map((w) => ({
+              name: "stock_restocked_sms",
+              data: {
+                type: "stock_restocked_sms",
+                phone: w.phone,
+                productNameBn: updated.row.nameBn,
+                slug: updated.row.slug,
+                size: w.size,
+              },
+            }))
+          );
+        }
+      } catch (err) {
+        console.warn("[Admin PATCH] Stock restock alerts dispatch failed:", (err as Error).message);
+      }
+    }
+
+    await invalidateProductCache(updated.row.slug);
+    return NextResponse.json({ product: updated.row });
   } catch (err) {
     console.error("[Admin PATCH /api/admin/products/[id]] Failed:", err);
     return NextResponse.json({ error: "পণ্য আপডেট করা যায়নি।" }, { status: 500 });

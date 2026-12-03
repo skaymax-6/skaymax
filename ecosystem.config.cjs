@@ -1,0 +1,40 @@
+module.exports = {
+  apps: [
+    {
+      name: "skaymax-web",
+      script: "node_modules/next/dist/bin/next",
+      args: "start -H 127.0.0.1 -p 3010",
+      cwd: __dirname,
+      instances: 1,
+      exec_mode: "fork",
+      autorestart: true,
+      max_memory_restart: "650M",
+      env_production: {
+        NODE_ENV: "production",
+        PORT: "3010",
+        HOSTNAME: "127.0.0.1",
+        TZ: "Asia/Dhaka",
+      },
+      out_file: "./logs/skaymax-web.out.log",
+      error_file: "./logs/skaymax-web.err.log",
+      merge_logs: true,
+    },
+    {
+      name: "skaymax-worker",
+      script: "node_modules/.bin/tsx",
+      args: "worker/index.ts",
+      cwd: __dirname,
+      instances: 1,
+      exec_mode: "fork",
+      autorestart: true,
+      max_memory_restart: "300M",
+      env_production: {
+        NODE_ENV: "production",
+        TZ: "Asia/Dhaka",
+      },
+      out_file: "./logs/skaymax-worker.out.log",
+      error_file: "./logs/skaymax-worker.err.log",
+      merge_logs: true,
+    },
+  ],
+};

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { InfoPageShell } from "@/components/shop/InfoPageShell";
+import { ContactConciergeClient } from "@/components/shop/ContactConciergeClient";
 import { STORE_INFO } from "@/lib/config/business";
 
 export const metadata: Metadata = {
@@ -9,32 +9,22 @@ export const metadata: Metadata = {
 
 export default function ContactPage() {
   return (
-    <InfoPageShell
-      kicker="Contact Us"
-      title="যোগাযোগ ও সহায়তা"
-      paragraphs={[
-        "পছন্দ হয়েছে? সরাসরি মেসেজ বা কল করুন, আমরা দ্রুত উত্তর দেব।",
-        `ফোন ও WhatsApp: ${STORE_INFO.phoneDisplay}`,
-        `ঠিকানা: ${STORE_INFO.addressBn}`,
-      ]}
-      extra={
-        <div className="flex flex-wrap gap-3">
-          <a
-            href={`https://wa.me/${STORE_INFO.whatsappNumber}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-lg bg-[#25d366] px-5 py-3 font-[family-name:var(--font-head)] text-sm font-bold text-[#08240f]"
-          >
-            WhatsApp-এ মেসেজ করুন
-          </a>
-          <a
-            href={`tel:+${STORE_INFO.whatsappNumber}`}
-            className="rounded-lg border-2 border-[#1c1714] px-5 py-3 font-[family-name:var(--font-head)] text-sm font-bold text-[#1c1714]"
-          >
-            কল করুন: {STORE_INFO.phoneDisplay}
-          </a>
+    <main>
+      <section className="bg-[#161412] py-14 text-white md:py-18">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+          <p className="font-[family-name:var(--font-head)] text-xs font-bold tracking-[0.22em] text-[var(--orange)] uppercase">
+            Contact &amp; Concierge
+          </p>
+          <h1 className="mt-1.5 font-[family-name:var(--font-head)] text-[clamp(28px,4vw,44px)] leading-tight font-bold">
+            যোগাযোগ ও কাস্টমার সহায়তা
+          </h1>
+          <p className="mt-2 max-w-[52ch] text-base text-[#cfc8c3]">
+            পণ্য, সাইজ নির্বাচন বা ডেলিভারি সংক্রান্ত যেকোনো প্রয়োজনে সরাসরি কথা বলুন।
+          </p>
         </div>
-      }
-    />
+      </section>
+
+      <ContactConciergeClient />
+    </main>
   );
 }
