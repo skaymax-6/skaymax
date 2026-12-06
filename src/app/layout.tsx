@@ -1,12 +1,25 @@
 import type { Metadata } from "next";
-import { Hind_Siliguri, Montserrat, Noto_Sans_Bengali } from "next/font/google";
+import {
+  Cormorant_Garamond,
+  Hind_Siliguri,
+  Montserrat,
+  Noto_Sans_Bengali,
+} from "next/font/google";
 import { AnalyticsScripts } from "@/components/analytics/AnalyticsScripts";
 import "./globals.css";
 
 const montserrat = Montserrat({
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-montserrat",
+  display: "swap",
+});
+
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-editorial",
   display: "swap",
 });
 
@@ -69,7 +82,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="bn"
-      className={`${montserrat.variable} ${notoSansBengali.variable} ${hindSiliguri.variable} h-full antialiased`}
+      className={`${montserrat.variable} ${cormorant.variable} ${notoSansBengali.variable} ${hindSiliguri.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         {children}

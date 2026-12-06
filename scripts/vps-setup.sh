@@ -48,10 +48,11 @@ if [ -n "$PG_PASS_RESOLVED" ] && command -v sudo >/dev/null 2>&1; then
     sudo -u postgres psql -p "$PG_PORT_RESOLVED" -c "CREATE USER \"${PG_USER_RESOLVED}\" WITH PASSWORD '${PG_PASS_RESOLVED}';"
   sudo -u postgres psql -p "$PG_PORT_RESOLVED" -tc "SELECT 1 FROM pg_database WHERE datname='${PG_DB_RESOLVED}'" | grep -q 1 || \
     sudo -u postgres psql -p "$PG_PORT_RESOLVED" -c "CREATE DATABASE \"${PG_DB_RESOLVED}\" OWNER \"${PG_USER_RESOLVED}\";"
+  sudo -u postgres psql -p "$PG_PORT_RESOLVED" -d "$PG_DB_RESOLVED" -c "ALTER DATABASE \"${PG_DB_RESOLVED}\" OWNER TO \"${PG_USER_RESOLVED}\"; GRANT ALL ON SCHEMA public TO \"${PG_USER_RESOLVED}\"; GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO \"${PG_USER_RESOLVED}\"; GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO \"${PG_USER_RESOLVED}\";"
 fi
 
-echo "==> [3/5] Installing Node dependencies"
-npm ci --no-audit --no-fund
+echo "==> [3/5] Installing Node dependencies (including drizzle-kit & tsx)"
+npm ci --include=dev --no-audit --no-fund
 
 echo "==> [4/5] Applying database migrations and idempotent seed"
 npx drizzle-kit migrate

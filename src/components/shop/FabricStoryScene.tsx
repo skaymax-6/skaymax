@@ -126,7 +126,7 @@ export function FabricStoryScene() {
       <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
         {STORY_FRAMES.map((frame) => (
           <article key={frame.step} className="skx-story-card group">
-            <div className="overflow-hidden bg-[#ece5dc]">
+            <div className="skx-sheen relative overflow-hidden border border-[var(--peach-line)] bg-[#ece5dc]">
               <Image
                 src={frame.img}
                 alt={frame.alt}
@@ -136,10 +136,10 @@ export function FabricStoryScene() {
               />
             </div>
             <div className="pt-4">
-              <p className="font-[family-name:var(--font-head)] text-xs font-bold tracking-wider text-[#b85a00]">
+              <p className="font-[family-name:var(--font-editorial)] text-sm font-bold tracking-wider text-[#9e4c00] italic">
                 {frame.step}
               </p>
-              <h3 className="mt-1 font-[family-name:var(--font-head)] text-lg font-bold text-[var(--peach-ink)]">
+              <h3 className="mt-1 font-[family-name:var(--font-head)] text-lg font-bold text-[var(--peach-ink)] transition-colors group-hover:text-[var(--orange)]">
                 {frame.title}
               </h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[var(--peach-muted)]">

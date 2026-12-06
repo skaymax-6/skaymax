@@ -241,6 +241,8 @@ export async function createOrderAtomic(
 
     const totals = computeOrderTotals(lineItemsToInsert, deliveryConfig.amount);
 
+    const paymentMethod = input.orderChannel === "whatsapp" ? "whatsapp_cod" : "cod";
+
     const [insertedOrder] = await tx
       .insert(orders)
       .values({
@@ -250,7 +252,7 @@ export async function createOrderAtomic(
         address: input.address,
         district: input.district,
         status: "pending",
-        paymentMethod: "cod",
+        paymentMethod,
         subtotal: totals.subtotal,
         deliveryFee: totals.deliveryFee,
         total: totals.total,
@@ -269,9 +271,13 @@ export async function createOrderAtomic(
       }))
     );
 
+    const channelPrefix =
+      input.orderChannel === "whatsapp"
+        ? "WhatsApp ডিরেক্ট অর্ডার গ্রহণ করা হয়েছে (COD)"
+        : "অর্ডার গ্রহণ করা হয়েছে (COD)";
     const feeNote = deliveryConfig.isConfigured
-      ? "অর্ডার গ্রহণ করা হয়েছে (COD)।"
-      : "অর্ডার গ্রহণ করা হয়েছে (COD); ডেলিভারি চার্জ কনফার্মেশনের সময় জানানো হবে।";
+      ? `${channelPrefix}।`
+      : `${channelPrefix}; ডেলিভারি চার্জ কনফার্মেশনের সময় জানানো হবে।`;
 
     await tx.insert(orderEvents).values({
       orderId: insertedOrder.id,

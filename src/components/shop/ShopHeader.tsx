@@ -2,19 +2,29 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig, useScroll, useSpring } from "motion/react";
 import { Phone, Search, ShoppingBag, User } from "lucide-react";
 import { STORE_INFO } from "@/lib/config/business";
-import { formatBdtBn } from "@/lib/money";
+import { formatBdtBn, toBnDigits } from "@/lib/money";
 import { useCartStore } from "@/features/cart/store";
 import type { CatalogProductDto } from "@/features/catalog/types";
+import type { StorefrontCmsConfig } from "@/features/cms/schema";
 import { CartDrawer } from "./CartDrawer";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function ShopHeader() {
+interface ShopHeaderProps {
+  cms?: StorefrontCmsConfig;
+}
+
+export function ShopHeader({ cms }: ShopHeaderProps) {
+  const topAnnouncementText = cms?.topAnnouncementText ?? "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি";
+  const sizeExchangeDays = cms?.sizeExchangeDays ?? STORE_INFO.sizeExchangeDays;
+  const phoneDisplay = cms?.phoneDisplay ?? STORE_INFO.phoneDisplay;
+  const whatsappNumber = cms?.whatsappNumber ?? STORE_INFO.whatsappNumber;
   const router = useRouter();
+  const pathname = usePathname();
   const items = useCartStore((s) => s.items);
   const lastAddedAt = useCartStore((s) => s.lastAddedAt);
 
@@ -102,10 +112,10 @@ export function ShopHeader() {
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 sm:px-6 lg:px-8">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" aria-hidden="true" />
-            সারা বাংলাদেশে ক্যাশ অন ডেলিভারি
+            {topAnnouncementText}
           </span>
           <span className="hidden text-white/35 sm:inline">|</span>
-          <span className="hidden sm:inline">৩ দিনে সহজ সাইজ বদল</span>
+          <span className="hidden sm:inline">{toBnDigits(sizeExchangeDays)} দিনে সহজ সাইজ বদল</span>
           <span className="hidden text-white/35 md:inline">|</span>
           <Link href="/track" className="font-semibold text-[var(--orange)] hover:underline">
             অর্ডার ট্র্যাক করুন →
@@ -206,7 +216,7 @@ export function ShopHeader() {
         <div className="order-2 flex items-center gap-2 justify-self-end sm:gap-3.5 md:order-3 md:gap-5">
           <ThemeToggle />
           <a
-            href={`tel:+${STORE_INFO.whatsappNumber}`}
+            href={`tel:+${whatsappNumber}`}
             className="flex items-center gap-2 text-[var(--peach-ink)] transition-opacity hover:opacity-80"
           >
             <span className="grid h-9 w-9 place-items-center text-[#b8651b]">
@@ -214,7 +224,7 @@ export function ShopHeader() {
             </span>
             <span className="hidden leading-tight sm:grid">
               <b className="font-[family-name:var(--font-head)] text-[15px] font-bold">
-                {STORE_INFO.phoneDisplay}
+                {phoneDisplay}
               </b>
               <small className="hidden text-xs font-medium text-[#b8651b] lg:block">
                 Hotline
@@ -308,7 +318,7 @@ export function ShopHeader() {
                     চেকআউট
                   </Link>
                   <a
-                    href={`https://wa.me/${STORE_INFO.whatsappNumber}`}
+                    href={`https://wa.me/${whatsappNumber}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setAccOpen(false)}
@@ -327,43 +337,38 @@ export function ShopHeader() {
         aria-label="Main menu"
         className="mx-auto hidden max-w-[1280px] items-center justify-center gap-9 border-t border-[var(--peach-line)] px-4 py-3 whitespace-nowrap sm:px-6 md:flex lg:px-8"
       >
-        <Link
-          href="/#collection"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
-        >
-          Collection
-        </Link>
-        <Link
-          href="/new-arrivals"
-          className="inline-flex items-center gap-1.5 border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
-        >
-          <span>New Arrivals</span>
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" aria-hidden="true" />
-        </Link>
-        <Link
-          href="/products?category=panjabi"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
-        >
-          All Panjabi
-        </Link>
-        <Link
-          href="/products?category=emirati-thobe"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
-        >
-          Emirati Thobe
-        </Link>
-        <Link
-          href="/about"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
-        >
-          About Us
-        </Link>
-        <Link
-          href="/contact"
-          className="border-b-2 border-transparent py-0.5 font-[family-name:var(--font-head)] text-sm font-semibold tracking-wider text-[var(--peach-ink)] uppercase transition-colors hover:border-[var(--orange)]"
-        >
-          Contact
-        </Link>
+        {[
+          { href: "/#collection", label: "Collection", active: pathname === "/" },
+          { href: "/new-arrivals", label: "New Arrivals", active: pathname.startsWith("/new-arrivals"), dot: true },
+          { href: "/products?category=panjabi", label: "All Panjabi", active: pathname === "/products" },
+          { href: "/products?category=emirati-thobe", label: "Emirati Thobe", active: false },
+          { href: "/about", label: "About Us", active: pathname.startsWith("/about") },
+          { href: "/contact", label: "Contact", active: pathname.startsWith("/contact") },
+        ].map((navItem) => (
+          <Link
+            key={navItem.href}
+            href={navItem.href}
+            className={`group relative inline-flex items-center gap-1.5 py-1 font-[family-name:var(--font-head)] text-xs font-bold tracking-[0.14em] uppercase transition-colors ${
+              navItem.active
+                ? "text-[var(--orange)]"
+                : "text-[var(--peach-ink)] hover:text-[var(--orange)]"
+            }`}
+          >
+            <span>{navItem.label}</span>
+            {navItem.dot && (
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" aria-hidden="true" />
+            )}
+            {navItem.active ? (
+              <motion.span
+                layoutId="skx-nav-underline"
+                transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                className="absolute right-0 -bottom-0.5 left-0 h-[2px] bg-[var(--orange)]"
+              />
+            ) : (
+              <span className="absolute right-0 -bottom-0.5 left-0 h-[2px] origin-left scale-x-0 bg-[var(--orange)] transition-transform duration-300 ease-out group-hover:scale-x-100" />
+            )}
+          </Link>
+        ))}
       </nav>
       <MotionConfig reducedMotion="user">
         <motion.div

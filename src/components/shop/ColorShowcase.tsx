@@ -7,6 +7,7 @@ import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { formatBdtBn } from "@/lib/money";
 import type { CatalogProductDto } from "@/features/catalog/types";
+import { InteractiveTiltCard, MagneticField } from "./AtelierMotion";
 
 interface ColorShowcaseProps {
   products: CatalogProductDto[];
@@ -62,8 +63,8 @@ export function ColorShowcase({ products }: ColorShowcaseProps) {
               নিখুঁত ফিটিং।
             </p>
 
-            {/* Color Swatch Selector */}
-            <div className="mt-7 flex flex-wrap gap-3" role="group" aria-label="রঙ নির্বাচন">
+            {/* Color Swatch Selector with Shared Morphing Backdrop */}
+            <div className="mt-7 flex flex-wrap gap-2.5" role="group" aria-label="রঙ নির্বাচন">
               {featuredList.map((item, idx) => {
                 const meta = item.referenceKey ? SWATCH_HEX_BY_KEY[item.referenceKey] : null;
                 const isSelected = idx === selectedIdx;
@@ -73,18 +74,26 @@ export function ColorShowcase({ products }: ColorShowcaseProps) {
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setSelectedIdx(idx)}
-                    className={`group flex cursor-pointer items-center gap-2.5 border px-3.5 py-2 transition-all ${
+                    className={`group relative flex cursor-pointer items-center gap-2.5 border px-3.5 py-2 transition-colors ${
                       isSelected
-                        ? "border-[#161412] bg-[#161412] text-white"
+                        ? "border-[#161412] text-white"
                         : "border-[var(--peach-line)] bg-[var(--peach-bg)] text-[var(--peach-ink)] hover:border-[var(--orange)]"
                     }`}
                   >
+                    {isSelected && (
+                      <motion.span
+                        layoutId="skx-swatch-pill"
+                        transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                        className="absolute inset-0 bg-[#161412]"
+                        aria-hidden="true"
+                      />
+                    )}
                     <span
                       aria-hidden="true"
                       style={{ backgroundColor: meta?.hex ?? "#2b2b2b" }}
-                      className="h-4 w-4 shrink-0 rounded-full ring-2 ring-white/80"
+                      className="relative z-10 h-4 w-4 shrink-0 rounded-full ring-2 ring-white/80 transition-transform duration-200 group-hover:scale-110"
                     />
-                    <span className="font-[family-name:var(--font-head)] text-xs font-bold">
+                    <span className="relative z-10 font-[family-name:var(--font-head)] text-xs font-bold">
                       {meta?.labelBn ?? item.nameBn}
                     </span>
                   </button>
@@ -121,13 +130,15 @@ export function ColorShowcase({ products }: ColorShowcaseProps) {
                 )}
 
                 <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <Link
-                    href={`/products/${active.slug}`}
-                    className="inline-flex items-center gap-2 border-b-4 border-[var(--orange)] bg-[#161412] px-6 py-3 font-[family-name:var(--font-head)] text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-[var(--red)]"
-                  >
-                    <span>বিস্তারিত দেখুন</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                  <MagneticField strength={7}>
+                    <Link
+                      href={`/products/${active.slug}`}
+                      className="inline-flex items-center gap-2 border-b-[3px] border-[var(--orange)] bg-[#161412] px-6 py-3 font-[family-name:var(--font-head)] text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-[var(--red)]"
+                    >
+                      <span>বিস্তারিত দেখুন</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </MagneticField>
                   <Link
                     href="/products"
                     className="inline-flex items-center gap-1.5 border border-[var(--peach-line)] px-5 py-3 font-[family-name:var(--font-head)] text-xs font-bold text-[var(--peach-ink)] transition-colors hover:border-[var(--orange)]"
@@ -139,28 +150,30 @@ export function ColorShowcase({ products }: ColorShowcaseProps) {
             </AnimatePresence>
           </div>
 
-          {/* Live Animated Studio Image Stage */}
-          <div className="relative overflow-hidden bg-[#efe8de]">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={active.id}
-                initial={{ opacity: 0.4, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0.4, scale: 0.98 }}
-                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <Link href={`/products/${active.slug}`} className="group block">
-                  <Image
-                    src={active.fullImageUrl}
-                    alt={active.nameBn}
-                    width={900}
-                    height={1080}
-                    className="aspect-[4/4.6] w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]"
-                  />
-                </Link>
-              </motion.div>
-            </AnimatePresence>
-          </div>
+          {/* Live Animated 3D Tilt Studio Image Stage */}
+          <InteractiveTiltCard intensity={4.5}>
+            <div className="relative overflow-hidden border border-[var(--peach-line)] bg-[#efe8de]">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={active.id}
+                  initial={{ opacity: 0.35, clipPath: "inset(0% 0% 8% 0%)", scale: 1.03 }}
+                  animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
+                  exit={{ opacity: 0.35, scale: 0.98 }}
+                  transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <Link href={`/products/${active.slug}`} className="skx-sheen group block">
+                    <Image
+                      src={active.fullImageUrl}
+                      alt={active.nameBn}
+                      width={900}
+                      height={1080}
+                      className="aspect-[4/4.6] w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]"
+                    />
+                  </Link>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </InteractiveTiltCard>
         </div>
       </section>
     </MotionConfig>

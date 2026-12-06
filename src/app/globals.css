@@ -9,11 +9,11 @@
   --rail: #3a312b;
   --orange: #f28a1e;
   --red: #e8302b;
-  --peach-bg: #f6f1ea;
-  --peach-surface: #fffdf9;
-  --peach-ink: #1c1714;
-  --peach-muted: #5c534c;
-  --peach-line: #e3d9cc;
+  --peach-bg: #f5efe6;
+  --peach-surface: #fcf9f4;
+  --peach-ink: #1a1512;
+  --peach-muted: #5a5047;
+  --peach-line: #dfd4c5;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,11 +34,11 @@
   --muted: #c2bbb3;
   --line: #322f2b;
   --rail: #9e9389;
-  --peach-bg: #141414;
-  --peach-surface: #1f1d1a;
-  --peach-ink: #f5f2ed;
-  --peach-muted: #b8b0a7;
-  --peach-line: #34302b;
+  --peach-bg: #141210;
+  --peach-surface: #1d1a17;
+  --peach-ink: #f5f1eb;
+  --peach-muted: #b5aca2;
+  --peach-line: #312c26;
 }
 
 @theme inline {
@@ -51,6 +51,7 @@
   --color-brand-red: var(--red);
   --font-head: var(--font-montserrat), var(--font-noto-bengali), var(--font-hind-siliguri), sans-serif;
   --font-body: var(--font-noto-bengali), var(--font-montserrat), var(--font-hind-siliguri), sans-serif;
+  --font-editorial: var(--font-editorial), var(--font-noto-bengali), Georgia, serif;
 }
 
 html {
@@ -59,13 +60,29 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
 body {
   overflow-x: clip;
   background-color: var(--peach-bg);
   background-image:
-    radial-gradient(900px 520px at 88% -4%, rgba(255, 255, 255, 0.85), transparent 62%),
-    radial-gradient(900px 560px at 2% 40%, rgba(246, 205, 170, 0.38), transparent 62%),
-    radial-gradient(1000px 640px at 50% 112%, rgba(240, 190, 150, 0.32), transparent 62%);
+    radial-gradient(1200px 620px at 90% -8%, rgba(255, 255, 255, 0.72), transparent 65%),
+    radial-gradient(880px 540px at 4% 55%, rgba(224, 185, 146, 0.16), transparent 68%);
   background-attachment: fixed;
   background-repeat: no-repeat;
   color: var(--peach-ink);
@@ -253,6 +270,61 @@ textarea {
   display: none;
 }
 
+/* Tactile khadi/cotton atelier surface micro-weave */
+.skx-atelier-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+}
+
+/* Tailor's subtle grid for editorial showcase stages */
+.skx-tailor-grid {
+  background-image:
+    linear-gradient(to right, rgba(58, 49, 43, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(58, 49, 43, 0.055) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+:root[data-theme="dark"] .skx-tailor-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+}
+
+/* Specular fabric light sheen on hover */
+@keyframes skx-sheen-sweep {
+  from {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+.skx-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.24),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-20deg);
+}
+
+.group:hover .skx-sheen::after,
+.skx-sheen:hover::after {
+  animation: skx-sheen-sweep 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Bespoke outline typography accent */
+.skx-text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(242, 138, 30, 0.65);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skx-bzoom,
   .skx-brise-1,
@@ -266,7 +338,9 @@ textarea {
   .skx-hanger-intro,
   .skx-wa-pulse,
   .skx-marquee-track,
-  .skx-trust-card:hover .skx-trust-icon {
+  .skx-trust-card:hover .skx-trust-icon,
+  .group:hover .skx-sheen::after,
+  .skx-sheen:hover::after {
     animation: none !important;
     transition: none !important;
   }

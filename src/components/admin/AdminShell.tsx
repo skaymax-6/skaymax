@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   { href: "/admin/orders", label: "অর্ডার সমূহ", icon: ShoppingCart },
   { href: "/admin/products", label: "পণ্য ও স্টক", icon: Package },
   { href: "/admin/customers", label: "ক্রেতা ও ওয়েটলিস্ট", icon: Users },
+  { href: "/admin/content", label: "ওয়েবসাইট কনটেন্ট", icon: FileText },
   { href: "/admin/settings", label: "সাইট ও নিরাপত্তা", icon: Settings },
 ] as const;
 

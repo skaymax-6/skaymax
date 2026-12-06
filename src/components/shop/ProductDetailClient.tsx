@@ -3,12 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ViewTransition, useEffect, useState } from "react";
+import { ViewTransition, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import {
   ArrowRight,
   BellRing,
   Check,
+  ExternalLink,
+  MessageCircle,
   Minus,
   Plus,
   RefreshCw,
@@ -17,22 +19,39 @@ import {
   ShoppingBag,
   Sparkles,
   Truck,
+  X,
   ZoomIn,
 } from "lucide-react";
-import { trackAddToCart, trackViewContent } from "@/lib/analytics/events";
-import { STORE_INFO, type ProductSize } from "@/lib/config/business";
+import { trackAddToCart, trackPurchase, trackViewContent } from "@/lib/analytics/events";
+import { launchOrderCelebrationConfetti } from "@/lib/confetti";
+import {
+  BD_DISTRICTS,
+  isDhakaDistrict,
+  STORE_INFO,
+  type ProductSize,
+} from "@/lib/config/business";
 import { formatBdtBn, toBnDigits } from "@/lib/money";
 import { useCartStore } from "@/features/cart/store";
 import type { CatalogProductDto } from "@/features/catalog/types";
+import type { CreatedOrderSummary } from "@/server/services/orders";
 import { FitFinderDialog } from "./FitFinderDialog";
 import { SizeGuideDialog } from "./SizeGuideDialog";
 
 interface ProductDetailClientProps {
   product: CatalogProductDto;
   initialSize?: ProductSize;
+  deliveryFees?: {
+    dhaka: number | null;
+    outside: number | null;
+    isConfigured: boolean;
+  };
 }
 
-export function ProductDetailClient({ product, initialSize }: ProductDetailClientProps) {
+export function ProductDetailClient({
+  product,
+  initialSize,
+  deliveryFees = { dhaka: null, outside: null, isConfigured: false },
+}: ProductDetailClientProps) {
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
 
@@ -55,6 +74,20 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
   const [waitlistLoading, setWaitlistLoading] = useState(false);
   const [waitlistMsg, setWaitlistMsg] = useState<string | null>(null);
   const [waitlistErr, setWaitlistErr] = useState<string | null>(null);
+
+  // WhatsApp Direct Order Modal (saves to DB + Admin AND opens WhatsApp)
+  const [waModalOpen, setWaModalOpen] = useState(false);
+  const [waName, setWaName] = useState("");
+  const [waPhone, setWaPhone] = useState("");
+  const [waDistrict, setWaDistrict] = useState<string>("ঢাকা");
+  const [waAddress, setWaAddress] = useState("");
+  const [waSubmitting, setWaSubmitting] = useState(false);
+  const [waErr, setWaErr] = useState<string | null>(null);
+  const [waCompleted, setWaCompleted] = useState<{
+    order: CreatedOrderSummary;
+    waHref: string;
+  } | null>(null);
+  const waIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   useEffect(() => {
     trackViewContent({
@@ -147,6 +180,73 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
       setWaitlistErr("নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।");
     } finally {
       setWaitlistLoading(false);
+    }
+  }
+
+  function getWaIdemKey(variantId: string): string {
+    const sig = `${variantId}:${qty}:${waPhone.trim()}`;
+    if (waIdemRef.current && waIdemRef.current.sig === sig) {
+      return waIdemRef.current.key;
+    }
+    const key = crypto.randomUUID();
+    waIdemRef.current = { sig, key };
+    return key;
+  }
+
+  async function handleWhatsAppOrderSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedVariant || selectedVariant.stock <= 0 || waSubmitting) return;
+
+    const orderQty = Math.min(qty, selectedVariant.stock);
+    setWaErr(null);
+    setWaSubmitting(true);
+
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: waName,
+          phone: waPhone,
+          district: waDistrict,
+          address: waAddress,
+          orderChannel: "whatsapp",
+          idempotencyKey: getWaIdemKey(selectedVariant.id),
+          items: [{ variantId: selectedVariant.id, qty: orderQty }],
+        }),
+      });
+      const data = (await res.json()) as { order?: CreatedOrderSummary; error?: string };
+      if (!res.ok || !data.order) {
+        setWaErr(data.error ?? "অর্ডার সম্পন্ন করা যায়নি। অনুগ্রহ করে সঠিক তথ্য দিন।");
+        return;
+      }
+
+      const order = data.order;
+      trackPurchase(order.orderNo, order.total);
+
+      const feeText = order.deliveryFeeConfigured
+        ? formatBdtBn(order.deliveryFee)
+        : "কনফার্মেশনের সময় জানানো হবে";
+      const lines = [
+        `নতুন WhatsApp অর্ডার #${order.orderNo} (${STORE_INFO.brandName})`,
+        `পণ্য: ${product.nameBn}`,
+        `সাইজ: ${selectedSize} | পরিমাণ: ${toBnDigits(orderQty)}টি`,
+        `সাবটোটাল: ${formatBdtBn(order.subtotal)}`,
+        `ডেলিভারি চার্জ (${order.district}): ${feeText}`,
+        `মোট প্রদেয় (COD): ${formatBdtBn(order.total)}`,
+        `নাম: ${order.customerName}`,
+        `মোবাইল: ${order.phone}`,
+        `ঠিকানা: ${order.address}, ${order.district}`,
+      ].join("\n");
+
+      const waHref = `https://wa.me/${STORE_INFO.whatsappNumber}?text=${encodeURIComponent(lines)}`;
+      setWaCompleted({ order, waHref });
+      void launchOrderCelebrationConfetti();
+      window.open(waHref, "_blank", "noopener,noreferrer");
+    } catch {
+      setWaErr("নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+    } finally {
+      setWaSubmitting(false);
     }
   }
 
@@ -469,6 +569,21 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               )}
             </button>
+
+            {variantStock > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWaErr(null);
+                  setWaCompleted(null);
+                  setWaModalOpen(true);
+                }}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1a9c4b]/35 bg-[#25d366] py-3.5 font-[family-name:var(--font-head)] text-sm font-extrabold tracking-wide text-[#08240f] transition-all hover:bg-[#1fc15c] active:scale-[0.99]"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>WhatsApp-এ অর্ডার করুন</span>
+              </button>
+            )}
           </div>
 
           <AnimatePresence>
@@ -619,15 +734,212 @@ export function ProductDetailClient({ product, initialSize }: ProductDetailClien
               {formatBdtBn(product.price)}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleExpressOrder}
-            className="shrink-0 cursor-pointer rounded-full border-b-2 border-[var(--orange)] bg-[#161412] px-5 py-2.5 font-[family-name:var(--font-head)] text-xs font-extrabold tracking-wide text-white"
-          >
-            Buy Now
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              aria-label="WhatsApp-এ অর্ডার"
+              onClick={() => {
+                setWaErr(null);
+                setWaCompleted(null);
+                setWaModalOpen(true);
+              }}
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-[#25d366] text-[#08240f]"
+            >
+              <MessageCircle className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleExpressOrder}
+              className="shrink-0 cursor-pointer rounded-full border-b-2 border-[var(--orange)] bg-[#161412] px-5 py-2.5 font-[family-name:var(--font-head)] text-xs font-extrabold tracking-wide text-white"
+            >
+              Buy Now
+            </button>
+          </div>
         </div>
       )}
+
+      {/* WhatsApp Direct Order Modal (Saves order to DB/Admin & opens WhatsApp) */}
+      <AnimatePresence>
+        {waModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setWaModalOpen(false)}
+              className="fixed inset-0 bg-black/55 backdrop-blur-xs"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="WhatsApp ডিরেক্ট অর্ডার"
+              initial={{ opacity: 0, y: 24, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="relative z-10 max-h-[90vh] w-full max-w-[500px] overflow-y-auto rounded-t-2xl border border-[var(--peach-line)] bg-[var(--peach-surface)] p-6 shadow-2xl sm:rounded-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-[var(--peach-line)] pb-4">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.16em] text-[#15803d] uppercase">
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    WhatsApp Direct Order
+                  </p>
+                  <h2 className="mt-0.5 font-[family-name:var(--font-head)] text-xl font-bold text-[var(--peach-ink)]">
+                    WhatsApp-এ দ্রুত অর্ডার করুন
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWaModalOpen(false)}
+                  aria-label="বন্ধ করুন"
+                  className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-[var(--peach-line)] text-[var(--peach-ink)] hover:border-[var(--orange)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {waCompleted ? (
+                <div className="mt-5 space-y-4 text-center">
+                  <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#25d366]/20 text-[#15803d]">
+                    <Check className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <h3 className="font-[family-name:var(--font-head)] text-lg font-bold text-[var(--peach-ink)]">
+                      অর্ডার #{waCompleted.order.orderNo} কনফার্ম হয়েছে!
+                    </h3>
+                    <p className="mt-1 text-sm text-[var(--peach-muted)]">
+                      অর্ডারটি অ্যাডমিন প্যানেলে সংরক্ষিত হয়েছে। WhatsApp চ্যাট ওপেন না হলে নিচের বাটনে ক্লিক করুন:
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2.5 pt-2">
+                    <a
+                      href={waCompleted.waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#25d366] py-3.5 font-[family-name:var(--font-head)] text-sm font-extrabold text-[#08240f]"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      WhatsApp-এ অর্ডার পাঠান
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                    <Link
+                      href={`/track?orderNo=${waCompleted.order.orderNo}&phone=${encodeURIComponent(waCompleted.order.phone)}`}
+                      className="inline-flex items-center justify-center rounded-xl border border-[var(--peach-line)] py-2.5 text-xs font-bold text-[var(--peach-ink)] hover:border-[var(--orange)]"
+                    >
+                      অর্ডার ট্র্যাক করুন →
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleWhatsAppOrderSubmit} className="mt-4 space-y-4">
+                  {/* Live Order Snapshot */}
+                  {(() => {
+                    const waFee = isDhakaDistrict(waDistrict)
+                      ? deliveryFees.dhaka
+                      : deliveryFees.outside;
+                    const subtotal = product.price * qty;
+                    const estTotal = waFee !== null ? subtotal + waFee : subtotal;
+                    return (
+                      <div className="rounded-xl border border-[var(--peach-line)] bg-[var(--peach-bg)] p-3.5 text-xs">
+                        <div className="flex items-center justify-between gap-2 font-bold text-[var(--peach-ink)]">
+                          <span>
+                            {product.nameBn} (সাইজ {selectedSize}) × {toBnDigits(qty)}
+                          </span>
+                          <span>{formatBdtBn(subtotal)}</span>
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[var(--peach-muted)]">
+                          <span>ডেলিভারি চার্জ ({waDistrict})</span>
+                          <span>
+                            {waFee !== null ? formatBdtBn(waFee) : "কনফার্মেশনে জানানো হবে"}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex items-center justify-between border-t border-[var(--peach-line)] pt-2 font-[family-name:var(--font-head)] text-sm font-extrabold text-[var(--peach-ink)]">
+                          <span>মোট প্রদেয় (COD)</span>
+                          <span className="text-[var(--orange)]">{formatBdtBn(estTotal)}</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="grid gap-1 text-xs font-semibold text-[var(--peach-ink)]">
+                      আপনার নাম
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        value={waName}
+                        onChange={(e) => setWaName(e.target.value)}
+                        placeholder="পূর্ণ নাম লিখুন"
+                        className="h-10 rounded-lg border border-[var(--peach-line)] bg-[var(--peach-bg)] px-3 text-sm font-normal text-[var(--peach-ink)] focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-xs font-semibold text-[var(--peach-ink)]">
+                      মোবাইল নম্বর
+                      <input
+                        type="tel"
+                        required
+                        inputMode="tel"
+                        value={waPhone}
+                        onChange={(e) => setWaPhone(e.target.value)}
+                        placeholder="01XXXXXXXXX"
+                        className="h-10 rounded-lg border border-[var(--peach-line)] bg-[var(--peach-bg)] px-3 text-sm font-normal text-[var(--peach-ink)] focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="grid gap-1 text-xs font-semibold text-[var(--peach-ink)]">
+                    জেলা
+                    <select
+                      value={waDistrict}
+                      onChange={(e) => setWaDistrict(e.target.value)}
+                      className="h-10 rounded-lg border border-[var(--peach-line)] bg-[var(--peach-bg)] px-3 text-sm font-normal text-[var(--peach-ink)] focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
+                    >
+                      {BD_DISTRICTS.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="grid gap-1 text-xs font-semibold text-[var(--peach-ink)]">
+                    সম্পূর্ণ ডেলিভারি ঠিকানা
+                    <textarea
+                      required
+                      rows={2}
+                      minLength={8}
+                      value={waAddress}
+                      onChange={(e) => setWaAddress(e.target.value)}
+                      placeholder="বাড়ি নং, রোড নং, এলাকা, থানা..."
+                      className="rounded-lg border border-[var(--peach-line)] bg-[var(--peach-bg)] px-3 py-2 text-sm font-normal text-[var(--peach-ink)] focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
+                    />
+                  </label>
+
+                  {waErr && (
+                    <p
+                      role="alert"
+                      className="rounded-lg bg-[#fdecec] px-3 py-2 text-xs font-semibold text-[#c4201c]"
+                    >
+                      {waErr}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={waSubmitting}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#25d366] py-3.5 font-[family-name:var(--font-head)] text-sm font-extrabold text-[#08240f] transition-colors hover:bg-[#1fc15c] disabled:opacity-60"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    {waSubmitting ? "অর্ডার তৈরি হচ্ছে..." : "অর্ডার কনফার্ম করে WhatsApp-এ যান"}
+                  </button>
+                </form>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       <SizeGuideDialog open={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
       <FitFinderDialog

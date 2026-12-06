@@ -1,29 +1,43 @@
 import Image from "next/image";
 import Link from "next/link";
 import { STORE_INFO } from "@/lib/config/business";
+import type { StorefrontCmsConfig } from "@/features/cms/schema";
 
-export function ShopFooter() {
+interface ShopFooterProps {
+  cms?: StorefrontCmsConfig;
+}
+
+export function ShopFooter({ cms }: ShopFooterProps) {
+  const brandName = cms?.brandName ?? STORE_INFO.brandName;
+  const phoneDisplay = cms?.phoneDisplay ?? STORE_INFO.phoneDisplay;
+  const whatsappNumber = cms?.whatsappNumber ?? STORE_INFO.whatsappNumber;
+  const addressEn = cms?.addressEn ?? STORE_INFO.addressEn;
+  const facebookUrl = cms?.facebookUrl ?? STORE_INFO.facebookUrl;
+  const instagramUrl = cms?.instagramUrl ?? STORE_INFO.instagramUrl;
+  const footerDescription =
+    cms?.footerDescription ??
+    "Premium Panjabi and Emirati Thobe crafted with breathable cotton blends, clean tailoring, and nationwide Cash on Delivery across Bangladesh.";
+
   return (
     <footer className="mt-24 bg-[#171311] pt-16 text-[#cfc8c3]">
       <div className="mx-auto mb-12 grid max-w-[1280px] grid-cols-1 gap-10 px-4 text-left sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr] lg:px-8">
         <div>
           <Image
             src="/images/logo/skaymax-dark.webp"
-            alt="SkayMax"
+            alt={brandName}
             width={162}
             height={48}
             className="mb-4 h-12 w-auto"
           />
           <p className="max-w-[34ch] text-base leading-relaxed text-[#cfc8c3]">
-            Premium Panjabi and Emirati Thobe crafted with breathable cotton blends,
-            clean tailoring, and nationwide Cash on Delivery across Bangladesh.
+            {footerDescription}
           </p>
           <p className="mt-3">
             <a
-              href={`tel:+${STORE_INFO.whatsappNumber}`}
+              href={`tel:+${whatsappNumber}`}
               className="border-b border-white/40 font-semibold text-white no-underline hover:text-[var(--orange)]"
             >
-              {STORE_INFO.phoneDisplay}
+              {phoneDisplay}
             </a>
           </p>
         </div>
@@ -96,7 +110,7 @@ export function ShopFooter() {
           <ul className="grid list-none gap-2.5 p-0 text-[15px] font-medium">
             <li>
               <a
-                href={STORE_INFO.facebookUrl}
+                href={facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[#d3ccc7] hover:text-white hover:underline"
@@ -106,7 +120,7 @@ export function ShopFooter() {
             </li>
             <li>
               <a
-                href={`https://wa.me/${STORE_INFO.whatsappNumber}`}
+                href={`https://wa.me/${whatsappNumber}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[#d3ccc7] hover:text-white hover:underline"
@@ -116,7 +130,7 @@ export function ShopFooter() {
             </li>
             <li>
               <a
-                href={STORE_INFO.instagramUrl}
+                href={instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[#d3ccc7] hover:text-white hover:underline"
@@ -134,8 +148,8 @@ export function ShopFooter() {
       </div>
 
       <div className="mx-auto flex max-w-[1280px] flex-wrap justify-between gap-3 border-t border-white/10 px-4 py-6 text-sm text-[#a69d95] sm:px-6 lg:px-8">
-        <span>© 2026 {STORE_INFO.brandName}</span>
-        <span>{STORE_INFO.addressEn} · Cash on Delivery across Bangladesh</span>
+        <span>© 2026 {brandName} · Handcrafted Menswear Atelier</span>
+        <span>{addressEn} · Cash on Delivery across Bangladesh</span>
       </div>
     </footer>
   );

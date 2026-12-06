@@ -11,6 +11,7 @@ import { HomeEditorialSections } from "@/components/shop/HomeEditorialSections";
 import { LookbookHighlight } from "@/components/shop/LookbookHighlight";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { getAllActiveProducts } from "@/features/catalog/queries";
+import { getStorefrontCms } from "@/features/cms/queries";
 import type { CatalogProductDto } from "@/features/catalog/types";
 
 function HomeCatalogSkeleton() {
@@ -30,6 +31,7 @@ async function HomeCatalogContent() {
   await connection();
   let items: CatalogProductDto[] = [];
   let dbError = false;
+  const cms = await getStorefrontCms();
 
   try {
     const res = await getAllActiveProducts({ limit: 50 });
@@ -75,11 +77,11 @@ async function HomeCatalogContent() {
 
   return (
     <>
-      <HeroBannerSlider slides={bannerSlides.length > 0 ? bannerSlides : panjabis} />
+      <HeroBannerSlider slides={bannerSlides.length > 0 ? bannerSlides : panjabis} cms={cms} />
 
-      <BrandMarquee />
+      <BrandMarquee items={cms.marqueeItems} />
 
-      <HangerRailSection products={hangerProducts} />
+      <HangerRailSection products={hangerProducts} cms={cms} />
 
       <LookbookHighlight
         featuredPanjabi={featuredPanjabi}
@@ -149,6 +151,8 @@ async function HomeCatalogContent() {
           </AnimatedStaggerGrid>
         </div>
       </section>
+
+      <HomeEditorialSections cms={cms} />
     </>
   );
 }
@@ -159,7 +163,6 @@ export default function HomePage() {
       <Suspense fallback={<HomeCatalogSkeleton />}>
         <HomeCatalogContent />
       </Suspense>
-      <HomeEditorialSections />
     </main>
   );
 }

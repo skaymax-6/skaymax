@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { PRODUCT_SIZES } from "../../lib/config/business";
-import { categories, db, getPool, productImages, products, variants } from "./index";
+import { INITIAL_STOREFRONT_CMS_SEED } from "../../features/cms/schema";
+import { categories, db, getPool, productImages, products, siteSettings, variants } from "./index";
 
 interface ExtractedImageInfo {
   webp: string | null;
@@ -153,9 +154,17 @@ export async function seedCatalog() {
           });
       }
     }
+
+    await tx
+      .insert(siteSettings)
+      .values({
+        key: "storefront",
+        value: INITIAL_STOREFRONT_CMS_SEED,
+      })
+      .onConflictDoNothing();
   });
 
-  console.info(`Seeded 2 categories and ${manifest.products.length} products (44 variants).`);
+  console.info(`Seeded 2 categories, ${manifest.products.length} products (44 variants), and storefront CMS.`);
 }
 
 if (require.main === module) {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { formatBdtBn } from "@/lib/money";
 import type { CatalogProductDto } from "@/features/catalog/types";
+import { InteractiveTiltCard } from "./AtelierMotion";
 import { ProductCardHoverBar } from "./ProductCardHoverBar";
 
 interface ProductCardProps {
@@ -26,45 +27,47 @@ export function ProductCard({
       alt={`${product.nameBn}${suffix}`}
       width={535}
       height={1312}
-      className="aspect-[3/4] w-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+      className="aspect-[3/4] w-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]"
     />
   );
 
   return (
     <article className={`group relative flex flex-col ${isOos ? "opacity-80" : ""}`}>
-      <div
-        className={`relative overflow-hidden ${
-          isDark
-            ? "bg-[#221f1c] ring-1 ring-white/10"
-            : "bg-[#f3eee7] ring-1 ring-[#e2d8cb]"
-        }`}
-      >
-        <Link
-          href={`/products/${product.slug}`}
-          className="block focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
+      <InteractiveTiltCard intensity={3.2}>
+        <div
+          className={`skx-sheen relative overflow-hidden transition-shadow duration-300 group-hover:shadow-[0_22px_38px_-18px_rgba(20,14,10,0.42)] ${
+            isDark
+              ? "bg-[#221f1c] ring-1 ring-white/12 group-hover:ring-[var(--orange)]/60"
+              : "bg-[#f3eee7] ring-1 ring-[#ded2c2] group-hover:ring-[var(--orange)]/60"
+          }`}
         >
-          {useViewTransition ? (
-            <ViewTransition name={`product-${product.slug}`}>{imgEl}</ViewTransition>
-          ) : (
-            imgEl
-          )}
-        </Link>
+          <Link
+            href={`/products/${product.slug}`}
+            className="block focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
+          >
+            {useViewTransition ? (
+              <ViewTransition name={`product-${product.slug}`}>{imgEl}</ViewTransition>
+            ) : (
+              imgEl
+            )}
+          </Link>
 
-        {isOos ? (
-          <span className="pointer-events-none absolute top-3 left-3 z-10 bg-[#c62828] px-2.5 py-1 font-[family-name:var(--font-head)] text-[10px] font-bold tracking-wider text-white uppercase">
-            Out of Stock
-          </span>
-        ) : (
-          product.isNewArrival && (
-            <span className="pointer-events-none absolute top-3 left-3 z-10 bg-[#141414]/88 px-2.5 py-1 font-[family-name:var(--font-head)] text-[10px] font-bold tracking-wider text-[#ffd8b0] uppercase backdrop-blur-xs">
-              New Arrival
+          {isOos ? (
+            <span className="pointer-events-none absolute top-3 left-3 z-10 bg-[#c62828] px-2.5 py-1 font-[family-name:var(--font-head)] text-[10px] font-bold tracking-wider text-white uppercase">
+              Out of Stock
             </span>
-          )
-        )}
+          ) : (
+            product.isNewArrival && (
+              <span className="pointer-events-none absolute top-3 left-3 z-10 border border-[#ffd8b0]/35 bg-[#141414]/88 px-2.5 py-1 font-[family-name:var(--font-editorial)] text-[11px] font-semibold tracking-wider text-[#ffd8b0] uppercase italic backdrop-blur-xs">
+                New Arrival
+              </span>
+            )
+          )}
 
-        {/* Quick Size + Cart + Order Now Hover Bar */}
-        <ProductCardHoverBar product={product} />
-      </div>
+          {/* Quick Size + Cart + Order Now Hover Bar */}
+          <ProductCardHoverBar product={product} />
+        </div>
+      </InteractiveTiltCard>
 
       <Link
         href={`/products/${product.slug}`}

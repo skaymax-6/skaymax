@@ -13,10 +13,10 @@ export function AnimatedReveal({ children, className, delay = 0 }: AnimatedRevea
   return (
     <MotionConfig reducedMotion="user">
       <motion.div
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0, y: 22, clipPath: "inset(0% 0% 10% 0%)" }}
+        whileInView={{ opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)" }}
         viewport={{ once: true, amount: 0.12 }}
-        transition={{ duration: 0.42, delay, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.56, delay, ease: [0.22, 1, 0.36, 1] }}
         className={className}
       >
         {children}
@@ -36,12 +36,12 @@ export function AnimatedStaggerGrid({ children, className }: AnimatedStaggerGrid
       <motion.div
         initial="hidden"
         whileInView="visible"
-        viewport={{ once: true, amount: 0.08 }}
+        viewport={{ once: true, amount: 0.06 }}
         variants={{
           hidden: {},
           visible: {
             transition: {
-              staggerChildren: 0.055,
+              staggerChildren: 0.07,
             },
           },
         }}
@@ -51,11 +51,12 @@ export function AnimatedStaggerGrid({ children, className }: AnimatedStaggerGrid
           <motion.div
             key={idx}
             variants={{
-              hidden: { opacity: 0, y: 16 },
+              hidden: { opacity: 0, y: 26, scale: 0.96 },
               visible: {
                 opacity: 1,
                 y: 0,
-                transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
+                scale: 1,
+                transition: { duration: 0.52, ease: [0.22, 1, 0.36, 1] },
               },
             }}
           >

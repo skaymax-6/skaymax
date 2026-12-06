@@ -14,6 +14,7 @@ import {
   Truck,
 } from "lucide-react";
 import { trackInitiateCheckout, trackPurchase } from "@/lib/analytics/events";
+import { launchOrderCelebrationConfetti } from "@/lib/confetti";
 import {
   BD_DISTRICTS,
   isDhakaDistrict,
@@ -105,6 +106,7 @@ export function CheckoutClient({ deliveryFees }: CheckoutClientProps) {
       setCompletedOrder(data.order);
       trackPurchase(data.order.orderNo, data.order.total);
       clearCart();
+      void launchOrderCelebrationConfetti();
     } catch {
       setError("নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।");
     } finally {

@@ -36,6 +36,13 @@
       "when": 1796326526634,
       "tag": "0004_yielding_dazzler",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796588832877,
+      "tag": "0005_fancy_magneto",
+      "breakpoints": true
     }
   ]
 }

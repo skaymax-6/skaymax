@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { ProductDetailClient } from "@/components/shop/ProductDetailClient";
-import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
+import { getDeliveryFeeConfig, PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
 import { getProductBySlug } from "@/features/catalog/queries";
 
 interface ProductPageProps {
@@ -79,6 +79,8 @@ async function ProductDetailContent({ params, searchParams }: ProductPageProps) 
     },
   };
 
+  const deliveryFees = getDeliveryFeeConfig();
+
   return (
     <>
       <script
@@ -98,7 +100,7 @@ async function ProductDetailContent({ params, searchParams }: ProductPageProps) 
         <span className="font-semibold text-[var(--peach-ink)]">{product.nameBn}</span>
       </nav>
 
-      <ProductDetailClient product={product} initialSize={initialSize} />
+      <ProductDetailClient product={product} initialSize={initialSize} deliveryFees={deliveryFees} />
 
       {related.length > 0 && (
         <section className="mt-24 border-t border-[var(--peach-line)] pt-12">

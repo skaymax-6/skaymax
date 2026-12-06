@@ -30,6 +30,7 @@ export const createOrderSchema = z.object({
   address: z.string().trim().min(8, "পূর্ণ ঠিকানা লিখুন।").max(500),
   district: z.string().trim().min(2, "জেলার নাম লিখুন।").max(80),
   idempotencyKey: z.string().uuid(),
+  orderChannel: z.enum(["web", "whatsapp"]).optional(),
   items: z.array(orderItemInputSchema).min(1, "কমপক্ষে একটি পণ্য যোগ করুন।").max(20),
 });
 

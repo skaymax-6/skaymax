@@ -311,6 +311,11 @@ export function AdminOrdersClient() {
                     <span className="rounded-full bg-[#141414] px-2.5 py-0.5 text-xs font-bold text-white uppercase">
                       {order.status}
                     </span>
+                    {order.paymentMethod === "whatsapp_cod" && (
+                      <span className="rounded-full bg-[#25d366]/20 px-2.5 py-0.5 text-xs font-bold text-[#085c27]">
+                        WhatsApp অর্ডার
+                      </span>
+                    )}
                     {order.restockedAt && (
                       <span className="rounded-full bg-[#e9f9ef] px-2.5 py-0.5 text-xs font-semibold text-[#14532d]">
                         রিস্টক সম্পন্ন

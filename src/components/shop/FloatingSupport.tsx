@@ -1,11 +1,17 @@
 import { Phone } from "lucide-react";
 import { STORE_INFO } from "@/lib/config/business";
 
-export function FloatingSupport() {
+interface FloatingSupportProps {
+  whatsappNumber?: string;
+}
+
+export function FloatingSupport({
+  whatsappNumber = STORE_INFO.whatsappNumber,
+}: FloatingSupportProps) {
   return (
     <div className="fixed right-3 bottom-[76px] z-30 flex flex-col items-end gap-2 md:right-4 md:bottom-4 md:gap-2.5">
       <a
-        href={`tel:+${STORE_INFO.whatsappNumber}`}
+        href={`tel:+${whatsappNumber}`}
         aria-label="কল করুন"
         className="group relative mr-1 grid h-11 w-11 place-items-center rounded-full bg-[#2b2b2b] text-white shadow-lg transition-transform duration-200 hover:scale-110 active:scale-95 md:mr-1.5 md:h-12 md:w-12"
       >
@@ -15,7 +21,7 @@ export function FloatingSupport() {
         </span>
       </a>
       <a
-        href={`https://wa.me/${STORE_INFO.whatsappNumber}`}
+        href={`https://wa.me/${whatsappNumber}`}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="WhatsApp-এ মেসেজ করুন"
