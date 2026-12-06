@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig, useScroll, useSpring } from "motion/react";
 import { Phone, Search, ShoppingBag, User } from "lucide-react";
 import { STORE_INFO } from "@/lib/config/business";
@@ -18,13 +18,74 @@ interface ShopHeaderProps {
   cms?: StorefrontCmsConfig;
 }
 
+function ShopDesktopNavLinks({ activePathname }: { activePathname: string | null }) {
+  const links = [
+    { href: "/#collection", label: "Collection", active: activePathname === "/" },
+    {
+      href: "/new-arrivals",
+      label: "New Arrivals",
+      active: Boolean(activePathname?.startsWith("/new-arrivals")),
+      dot: true,
+    },
+    { href: "/products?category=panjabi", label: "All Panjabi", active: activePathname === "/products" },
+    { href: "/products?category=emirati-thobe", label: "Emirati Thobe", active: false },
+    {
+      href: "/about",
+      label: "About Us",
+      active: Boolean(activePathname?.startsWith("/about")),
+    },
+    {
+      href: "/contact",
+      label: "Contact",
+      active: Boolean(activePathname?.startsWith("/contact")),
+    },
+  ];
+
+  return (
+    <nav
+      aria-label="Main menu"
+      className="mx-auto hidden max-w-[1280px] items-center justify-center gap-9 border-t border-[var(--peach-line)] px-4 py-3 whitespace-nowrap sm:px-6 md:flex lg:px-8"
+    >
+      {links.map((navItem) => (
+        <Link
+          key={navItem.href}
+          href={navItem.href}
+          className={`group relative inline-flex items-center gap-1.5 py-1 font-[family-name:var(--font-head)] text-xs font-bold tracking-[0.14em] uppercase transition-colors ${
+            navItem.active
+              ? "text-[var(--orange)]"
+              : "text-[var(--peach-ink)] hover:text-[var(--orange)]"
+          }`}
+        >
+          <span>{navItem.label}</span>
+          {navItem.dot && (
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" aria-hidden="true" />
+          )}
+          {navItem.active ? (
+            <motion.span
+              layoutId="skx-nav-underline"
+              transition={{ type: "spring", stiffness: 360, damping: 30 }}
+              className="absolute right-0 -bottom-0.5 left-0 h-[2px] bg-[var(--orange)]"
+            />
+          ) : (
+            <span className="absolute right-0 -bottom-0.5 left-0 h-[2px] origin-left scale-x-0 bg-[var(--orange)] transition-transform duration-300 ease-out group-hover:scale-x-100" />
+          )}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function ShopDesktopNavWithPathname() {
+  const pathname = usePathname();
+  return <ShopDesktopNavLinks activePathname={pathname} />;
+}
+
 export function ShopHeader({ cms }: ShopHeaderProps) {
   const topAnnouncementText = cms?.topAnnouncementText ?? "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি";
   const sizeExchangeDays = cms?.sizeExchangeDays ?? STORE_INFO.sizeExchangeDays;
   const phoneDisplay = cms?.phoneDisplay ?? STORE_INFO.phoneDisplay;
   const whatsappNumber = cms?.whatsappNumber ?? STORE_INFO.whatsappNumber;
   const router = useRouter();
-  const pathname = usePathname();
   const items = useCartStore((s) => s.items);
   const lastAddedAt = useCartStore((s) => s.lastAddedAt);
 
@@ -333,43 +394,9 @@ export function ShopHeader({ cms }: ShopHeaderProps) {
         </div>
       </div>
 
-      <nav
-        aria-label="Main menu"
-        className="mx-auto hidden max-w-[1280px] items-center justify-center gap-9 border-t border-[var(--peach-line)] px-4 py-3 whitespace-nowrap sm:px-6 md:flex lg:px-8"
-      >
-        {[
-          { href: "/#collection", label: "Collection", active: pathname === "/" },
-          { href: "/new-arrivals", label: "New Arrivals", active: pathname.startsWith("/new-arrivals"), dot: true },
-          { href: "/products?category=panjabi", label: "All Panjabi", active: pathname === "/products" },
-          { href: "/products?category=emirati-thobe", label: "Emirati Thobe", active: false },
-          { href: "/about", label: "About Us", active: pathname.startsWith("/about") },
-          { href: "/contact", label: "Contact", active: pathname.startsWith("/contact") },
-        ].map((navItem) => (
-          <Link
-            key={navItem.href}
-            href={navItem.href}
-            className={`group relative inline-flex items-center gap-1.5 py-1 font-[family-name:var(--font-head)] text-xs font-bold tracking-[0.14em] uppercase transition-colors ${
-              navItem.active
-                ? "text-[var(--orange)]"
-                : "text-[var(--peach-ink)] hover:text-[var(--orange)]"
-            }`}
-          >
-            <span>{navItem.label}</span>
-            {navItem.dot && (
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" aria-hidden="true" />
-            )}
-            {navItem.active ? (
-              <motion.span
-                layoutId="skx-nav-underline"
-                transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                className="absolute right-0 -bottom-0.5 left-0 h-[2px] bg-[var(--orange)]"
-              />
-            ) : (
-              <span className="absolute right-0 -bottom-0.5 left-0 h-[2px] origin-left scale-x-0 bg-[var(--orange)] transition-transform duration-300 ease-out group-hover:scale-x-100" />
-            )}
-          </Link>
-        ))}
-      </nav>
+      <Suspense fallback={<ShopDesktopNavLinks activePathname={null} />}>
+        <ShopDesktopNavWithPathname />
+      </Suspense>
       <MotionConfig reducedMotion="user">
         <motion.div
           aria-hidden="true"
