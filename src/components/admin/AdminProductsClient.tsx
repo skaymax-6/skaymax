@@ -6,11 +6,13 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Download,
   ExternalLink,
+  Images,
   Plus,
   Save,
   Search,
   Sparkles,
   Upload,
+  X,
 } from "lucide-react";
 import { CATALOG_PRICES_BDT, PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
 import { formatBdtEn } from "@/lib/money";
@@ -38,6 +40,7 @@ interface AdminProduct {
   showInHero: boolean;
   cardImageUrl: string;
   fullImageUrl: string;
+  galleryImages?: string[];
   variants: AdminVariant[];
 }
 
@@ -161,6 +164,9 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
   const [newPrice, setNewPrice] = useState(meta.defaultPrice);
   const [newCardUrl, setNewCardUrl] = useState("");
   const [newFullUrl, setNewFullUrl] = useState("");
+  const [newGalleryUrls, setNewGalleryUrls] = useState<string[]>([]);
+  const [newGalleryUrlInput, setNewGalleryUrlInput] = useState("");
+  const [galleryUrlDrafts, setGalleryUrlDrafts] = useState<Record<string, string>>({});
   const [newIsNewArrival, setNewIsNewArrival] = useState(filterMode === "new-arrival" || filterMode === "all");
   const [newIsFeatured, setNewIsFeatured] = useState(filterMode === "hero");
   const [newShowInHero, setNewShowInHero] = useState(filterMode === "hero" || filterMode === "all");
@@ -210,30 +216,49 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
     };
   }, []);
 
-  async function uploadImage(file: File, targetKey: string): Promise<string | null> {
+  async function uploadMultipleImages(files: FileList | File[], targetKey: string): Promise<string[]> {
+    const list = Array.from(files);
+    if (list.length === 0) return [];
     setUploadingKey(targetKey);
     setErrorMsg(null);
     try {
       const fd = new FormData();
-      fd.append("file", file);
+      for (const file of list) {
+        fd.append("file", file);
+      }
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-      const data = (await res.json()) as { url?: string; storage?: "r2" | "local"; error?: string };
-      if (!res.ok || !data.url) {
-        setErrorMsg(data.error ?? "Image upload failed.");
-        return null;
+      const rawText = await res.text();
+      let data: { url?: string; urls?: string[]; storage?: "r2" | "local"; error?: string } = {};
+      try {
+        data = JSON.parse(rawText) as typeof data;
+      } catch {
+        // Non-JSON response (e.g. 413/500 proxy HTML)
+      }
+
+      const uploadedUrls = data.urls ?? (data.url ? [data.url] : []);
+      if (!res.ok || uploadedUrls.length === 0) {
+        setErrorMsg(data.error ?? `Image upload failed (HTTP ${res.status}).`);
+        return [];
       }
       setStatusMsg(
         data.storage === "r2"
-          ? "Image optimized to WebP and uploaded to Cloudflare R2 CDN. Click Save to publish."
-          : "Image optimized to WebP and saved locally (/images/uploads). Click Save to publish."
+          ? `${uploadedUrls.length} image(s) optimized to WebP and uploaded to Cloudflare R2 CDN. Click Save to publish.`
+          : `${uploadedUrls.length} image(s) optimized to WebP and uploaded. Click Save to publish.`
       );
-      return data.url;
-    } catch {
-      setErrorMsg("Network error while uploading image.");
-      return null;
+      return uploadedUrls;
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? `Upload error: ${err.message}` : "Network error while uploading image."
+      );
+      return [];
     } finally {
       setUploadingKey(null);
     }
+  }
+
+  async function uploadImage(file: File, targetKey: string): Promise<string | null> {
+    const urls = await uploadMultipleImages([file], targetKey);
+    return urls[0] ?? null;
   }
 
   async function handleSaveProduct(product: AdminProduct) {
@@ -256,6 +281,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
           showInHero: product.showInHero,
           cardImageUrl: product.cardImageUrl,
           fullImageUrl: product.fullImageUrl,
+          galleryImages: product.galleryImages ?? [],
           variants: product.variants.map((v) => ({ size: v.size, stock: v.stock })),
         }),
       });
@@ -295,6 +321,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
           colorTags,
           cardImageUrl: newCardUrl,
           fullImageUrl: newFullUrl || newCardUrl,
+          galleryImages: newGalleryUrls,
           isNewArrival: newIsNewArrival,
           isFeatured: newIsFeatured,
           showInHero: newShowInHero,
@@ -313,6 +340,8 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
       setNewColors("");
       setNewCardUrl("");
       setNewFullUrl("");
+      setNewGalleryUrls([]);
+      setNewGalleryUrlInput("");
       setStatusMsg("New product created and published to the storefront.");
       await loadProducts();
     } catch {
@@ -707,7 +736,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                   required
                   value={newCardUrl}
                   onChange={(e) => setNewCardUrl(e.target.value)}
-                  placeholder="/images/uploads/..."
+                  placeholder="/api/uploads/... or https://cdn..."
                   className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] px-3 py-2 font-normal"
                 />
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-[#faf7f3] px-3 py-2 text-xs">
@@ -719,6 +748,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                     className="hidden"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
+                      e.currentTarget.value = "";
                       if (!f) return;
                       const url = await uploadImage(f, "new-card");
                       if (url) setNewCardUrl(url);
@@ -734,7 +764,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                 <input
                   value={newFullUrl}
                   onChange={(e) => setNewFullUrl(e.target.value)}
-                  placeholder="/images/uploads/..."
+                  placeholder="/api/uploads/... or https://cdn..."
                   className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] px-3 py-2 font-normal"
                 />
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-[#faf7f3] px-3 py-2 text-xs">
@@ -746,6 +776,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                     className="hidden"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
+                      e.currentTarget.value = "";
                       if (!f) return;
                       const url = await uploadImage(f, "new-full");
                       if (url) setNewFullUrl(url);
@@ -754,6 +785,77 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                 </label>
               </div>
             </div>
+          </div>
+
+          {/* Extra Gallery Images (Multiple Photos for New Product) */}
+          <div className="space-y-2 rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#141414]">
+                <Images className="h-4 w-4 text-[var(--orange)]" />
+                Extra Product Gallery Photos ({newGalleryUrls.length})
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  value={newGalleryUrlInput}
+                  onChange={(e) => setNewGalleryUrlInput(e.target.value)}
+                  placeholder="Paste image URL..."
+                  className="w-48 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-mono text-[11px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = newGalleryUrlInput.trim();
+                    if (!clean) return;
+                    setNewGalleryUrls((prev) => Array.from(new Set([...prev, clean])));
+                    setNewGalleryUrlInput("");
+                  }}
+                  className="cursor-pointer rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-bold hover:border-[var(--orange)]"
+                >
+                  + Add URL
+                </button>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#161412] px-3 py-1.5 font-bold text-white hover:bg-[#9c4c00]">
+                  <Upload className="h-3.5 w-3.5 text-[var(--orange)]" />
+                  {uploadingKey === "new-gallery" ? "Uploading..." : "Upload Multiple"}
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const files = e.target.files;
+                      if (!files || files.length === 0) return;
+                      const list = Array.from(files);
+                      e.currentTarget.value = "";
+                      const urls = await uploadMultipleImages(list, "new-gallery");
+                      if (urls.length > 0) {
+                        setNewGalleryUrls((prev) => Array.from(new Set([...prev, ...urls])));
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            {newGalleryUrls.length > 0 && (
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                {newGalleryUrls.map((url) => (
+                  <div
+                    key={url}
+                    className="group relative h-20 w-16 overflow-hidden rounded-lg border border-[#dcd4ca] bg-white"
+                  >
+                    <Image src={url} alt="Gallery" fill unoptimized className="object-cover object-top" />
+                    <button
+                      type="button"
+                      onClick={() => setNewGalleryUrls((prev) => prev.filter((u) => u !== url))}
+                      aria-label="Remove photo"
+                      className="absolute top-1 right-1 grid h-5 w-5 cursor-pointer place-items-center rounded-full bg-black/75 text-white hover:bg-[#c4201c]"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-4 rounded-xl bg-[#faf7f3] p-3 text-xs font-bold">
@@ -835,6 +937,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                     alt={product.nameBn}
                     width={96}
                     height={235}
+                    unoptimized
                     className="aspect-[535/1312] w-24 rounded-lg border border-[#ece6de] object-cover object-top"
                   />
                   <span
@@ -1027,63 +1130,166 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                     </div>
                   </div>
 
-                  {/* Image URLs & Cloudflare R2 / Local Uploads */}
-                  <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3 text-xs sm:grid-cols-2">
-                    <div className="grid gap-1">
-                      <span className="font-bold text-[#5b534e]">Card Image URL (R2 or /images)</span>
-                      <div className="flex gap-1.5">
-                        <input
-                          value={product.cardImageUrl}
-                          onChange={(e) =>
-                            updateLocalProduct(product.id, { cardImageUrl: e.target.value })
-                          }
-                          placeholder="https://cdn.skaymax.com/... or /images/..."
-                          className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-mono text-[11px]"
-                        />
-                        <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-bold hover:border-[var(--orange)]">
-                          <Upload className="h-3.5 w-3.5 text-[var(--orange)]" />
-                          {uploadingKey === `${product.id}:card` ? "..." : "Upload"}
+                  {/* Image URLs, Cloudflare R2 Uploads & Multi-Photo Gallery */}
+                  <div className="space-y-3 rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3 text-xs">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div className="grid gap-1">
+                        <span className="font-bold text-[#5b534e]">Card Image URL (R2 or /images)</span>
+                        <div className="flex gap-1.5">
                           <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={async (e) => {
-                              const f = e.target.files?.[0];
-                              if (!f) return;
-                              const url = await uploadImage(f, `${product.id}:card`);
-                              if (url) updateLocalProduct(product.id, { cardImageUrl: url });
-                            }}
+                            value={product.cardImageUrl}
+                            onChange={(e) =>
+                              updateLocalProduct(product.id, { cardImageUrl: e.target.value })
+                            }
+                            placeholder="https://cdn.skaymax.com/... or /api/uploads/..."
+                            className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-mono text-[11px]"
                           />
-                        </label>
+                          <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-bold hover:border-[var(--orange)]">
+                            <Upload className="h-3.5 w-3.5 text-[var(--orange)]" />
+                            {uploadingKey === `${product.id}:card` ? "..." : "Upload"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                e.currentTarget.value = "";
+                                if (!f) return;
+                                const url = await uploadImage(f, `${product.id}:card`);
+                                if (url) updateLocalProduct(product.id, { cardImageUrl: url });
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                      <div className="grid gap-1">
+                        <span className="font-bold text-[#5b534e]">Detail Image URL (R2 or /images)</span>
+                        <div className="flex gap-1.5">
+                          <input
+                            value={product.fullImageUrl}
+                            onChange={(e) =>
+                              updateLocalProduct(product.id, { fullImageUrl: e.target.value })
+                            }
+                            placeholder="https://cdn.skaymax.com/... or /api/uploads/..."
+                            className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-mono text-[11px]"
+                          />
+                          <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-bold hover:border-[var(--orange)]">
+                            <Upload className="h-3.5 w-3.5 text-[var(--orange)]" />
+                            {uploadingKey === `${product.id}:full` ? "..." : "Upload"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                e.currentTarget.value = "";
+                                if (!f) return;
+                                const url = await uploadImage(f, `${product.id}:full`);
+                                if (url) updateLocalProduct(product.id, { fullImageUrl: url });
+                              }}
+                            />
+                          </label>
+                        </div>
                       </div>
                     </div>
-                    <div className="grid gap-1">
-                      <span className="font-bold text-[#5b534e]">Detail Image URL (R2 or /images)</span>
-                      <div className="flex gap-1.5">
-                        <input
-                          value={product.fullImageUrl}
-                          onChange={(e) =>
-                            updateLocalProduct(product.id, { fullImageUrl: e.target.value })
-                          }
-                          placeholder="https://cdn.skaymax.com/... or /images/..."
-                          className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-mono text-[11px]"
-                        />
-                        <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-bold hover:border-[var(--orange)]">
-                          <Upload className="h-3.5 w-3.5 text-[var(--orange)]" />
-                          {uploadingKey === `${product.id}:full` ? "..." : "Upload"}
+
+                    {/* Multi-Image Gallery per Product */}
+                    <div className="border-t border-[#e5ddd2] pt-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-[#141414]">
+                          <Images className="h-3.5 w-3.5 text-[var(--orange)]" />
+                          Extra Gallery Images ({(product.galleryImages ?? []).length})
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={async (e) => {
-                              const f = e.target.files?.[0];
-                              if (!f) return;
-                              const url = await uploadImage(f, `${product.id}:full`);
-                              if (url) updateLocalProduct(product.id, { fullImageUrl: url });
-                            }}
+                            value={galleryUrlDrafts[product.id] ?? ""}
+                            onChange={(e) =>
+                              setGalleryUrlDrafts((prev) => ({
+                                ...prev,
+                                [product.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Paste extra image URL..."
+                            className="w-44 rounded-lg border border-[#dcd4ca] bg-white px-2 py-1 font-mono text-[11px]"
                           />
-                        </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const draft = (galleryUrlDrafts[product.id] ?? "").trim();
+                              if (!draft) return;
+                              const next = Array.from(
+                                new Set([...(product.galleryImages ?? []), draft])
+                              );
+                              updateLocalProduct(product.id, { galleryImages: next });
+                              setGalleryUrlDrafts((prev) => ({ ...prev, [product.id]: "" }));
+                            }}
+                            className="cursor-pointer rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1 font-bold hover:border-[var(--orange)]"
+                          >
+                            + Add URL
+                          </button>
+                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#161412] px-2.5 py-1 font-bold text-white hover:bg-[#9c4c00]">
+                            <Upload className="h-3 w-3 text-[var(--orange)]" />
+                            {uploadingKey === `${product.id}:gallery`
+                              ? "Uploading..."
+                              : "Upload Multiple"}
+                            <input
+                              type="file"
+                              multiple
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const files = e.target.files;
+                                if (!files || files.length === 0) return;
+                                const list = Array.from(files);
+                                e.currentTarget.value = "";
+                                const urls = await uploadMultipleImages(
+                                  list,
+                                  `${product.id}:gallery`
+                                );
+                                if (urls.length > 0) {
+                                  const next = Array.from(
+                                    new Set([...(product.galleryImages ?? []), ...urls])
+                                  );
+                                  updateLocalProduct(product.id, { galleryImages: next });
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
                       </div>
+
+                      {(product.galleryImages ?? []).length > 0 && (
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          {(product.galleryImages ?? []).map((url) => (
+                            <div
+                              key={url}
+                              className="relative h-16 w-12 overflow-hidden rounded-lg border border-[#dcd4ca] bg-white"
+                            >
+                              <Image
+                                src={url}
+                                alt={`${product.nameBn} gallery`}
+                                fill
+                                unoptimized
+                                className="object-cover object-top"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateLocalProduct(product.id, {
+                                    galleryImages: (product.galleryImages ?? []).filter(
+                                      (u) => u !== url
+                                    ),
+                                  })
+                                }
+                                aria-label="Remove gallery photo"
+                                className="absolute top-0.5 right-0.5 grid h-4 w-4 cursor-pointer place-items-center rounded-full bg-black/75 text-white hover:bg-[#c4201c]"
+                              >
+                                <X className="h-2.5 w-2.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

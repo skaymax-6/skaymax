@@ -27,6 +27,7 @@ interface CachedProductMeta {
   searchKeywords: string;
   cardImageUrl: string;
   fullImageUrl: string;
+  galleryImages?: string[];
 }
 
 const SIZE_ORDER = new Map<string, number>(PRODUCT_SIZES.map((s, idx) => [s, idx]));
@@ -283,6 +284,7 @@ async function loadHydratedCatalogList(): Promise<HydratedCatalogEntry[]> {
     const imgs = imagesByProduct.get(row.id) ?? [];
     const cardImg = imgs.find((i) => i.kind === "card") ?? imgs[0];
     const fullImg = imgs.find((i) => i.kind === "full") ?? imgs[0];
+    const galleryImages = Array.from(new Set(imgs.map((i) => i.url)));
     const prodVariants = sortVariants(variantsByProduct.get(row.id) ?? []);
     const inStock = prodVariants.some((v) => v.stock > 0);
 
@@ -299,6 +301,7 @@ async function loadHydratedCatalogList(): Promise<HydratedCatalogEntry[]> {
       searchKeywords: row.searchKeywords,
       cardImageUrl: cardImg?.url ?? "/images/products/n1-card.webp",
       fullImageUrl: fullImg?.url ?? "/images/products/n1-full.webp",
+      galleryImages,
       variants: prodVariants,
       inStock,
       isNewArrival: row.isNewArrival,
@@ -379,6 +382,7 @@ export async function getProductBySlug(
       .orderBy(asc(productImages.position));
     const cardImg = imgs.find((i) => i.kind === "card") ?? imgs[0];
     const fullImg = imgs.find((i) => i.kind === "full") ?? imgs[0];
+    const galleryImages = Array.from(new Set(imgs.map((i) => i.url)));
 
     cachedMeta = {
       id: row.id,
@@ -392,6 +396,7 @@ export async function getProductBySlug(
       searchKeywords: row.searchKeywords,
       cardImageUrl: cardImg?.url ?? "/images/products/n1-card.webp",
       fullImageUrl: fullImg?.url ?? "/images/products/n1-full.webp",
+      galleryImages,
     };
     await writeProductMetaCache(slug, cachedMeta);
   }
@@ -423,6 +428,10 @@ export async function getProductBySlug(
     colorTags: row.colorTags,
     cardImageUrl: cachedMeta.cardImageUrl,
     fullImageUrl: cachedMeta.fullImageUrl,
+    galleryImages:
+      cachedMeta.galleryImages && cachedMeta.galleryImages.length > 0
+        ? cachedMeta.galleryImages
+        : Array.from(new Set([cachedMeta.fullImageUrl, cachedMeta.cardImageUrl])),
     variants: prodVariants,
     inStock: prodVariants.some((v) => v.stock > 0),
     isNewArrival: row.isNewArrival,

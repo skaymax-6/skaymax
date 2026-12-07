@@ -101,10 +101,25 @@ export function ProductDetailClient({
     });
   }, [product.id, product.nameBn, product.price, product.categoryNameBn]);
 
-  const gallery = [
-    { url: product.fullImageUrl, label: "বিস্তারিত ফিনিশ", alt: `${product.nameBn} বিস্তারিত ছবি` },
-    { url: product.cardImageUrl, label: "স্টুডিও ফুল লুক", alt: `${product.nameBn} পূর্ণ লুক` },
-  ];
+  const rawGalleryUrls = Array.from(
+    new Set(
+      [
+        product.fullImageUrl,
+        product.cardImageUrl,
+        ...(product.galleryImages ?? []),
+      ].filter(Boolean)
+    )
+  );
+  const gallery = rawGalleryUrls.map((url, idx) => ({
+    url,
+    label:
+      idx === 0
+        ? "বিস্তারিত ফিনিশ"
+        : idx === 1
+          ? "স্টুডিও ফুল লুক"
+          : `ছবি ${idx + 1}`,
+    alt: `${product.nameBn} ছবি ${idx + 1}`,
+  }));
   const activeImg = gallery[activeImgIdx] ?? gallery[0];
   const selectedVariant = product.variants.find((v) => v.size === selectedSize);
   const variantStock = selectedVariant?.stock ?? 0;

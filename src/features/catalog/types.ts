@@ -19,6 +19,7 @@ export interface CatalogProductDto {
   colorTags: string[];
   cardImageUrl: string;
   fullImageUrl: string;
+  galleryImages?: string[];
   variants: CatalogVariantDto[];
   inStock: boolean;
   isNewArrival?: boolean;

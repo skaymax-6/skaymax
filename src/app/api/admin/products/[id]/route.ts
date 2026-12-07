@@ -19,6 +19,7 @@ const patchProductSchema = z.object({
   searchKeywords: z.string().trim().max(300).optional(),
   cardImageUrl: z.string().trim().min(1).optional(),
   fullImageUrl: z.string().trim().min(1).optional(),
+  galleryImages: z.array(z.string().trim().min(1)).max(20).optional(),
   variants: z
     .array(
       z.object({
@@ -130,6 +131,31 @@ export async function PATCH(
             kind: "card",
             position: 1,
           });
+        }
+      }
+
+      if (data.galleryImages !== undefined) {
+        await tx
+          .delete(productImages)
+          .where(and(eq(productImages.productId, id), eq(productImages.kind, "gallery")));
+
+        const uniqueGallery = Array.from(
+          new Set(
+            data.galleryImages.filter(
+              (url) => url !== data.cardImageUrl && url !== data.fullImageUrl
+            )
+          )
+        );
+        if (uniqueGallery.length > 0) {
+          await tx.insert(productImages).values(
+            uniqueGallery.map((url, idx) => ({
+              productId: id,
+              url,
+              altBn: `${row.nameBn} গ্যালারি ${idx + 1}`,
+              kind: "gallery",
+              position: 2 + idx,
+            }))
+          );
         }
       }
 

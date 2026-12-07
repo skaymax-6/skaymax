@@ -21,6 +21,7 @@ const createProductSchema = z.object({
   searchKeywords: z.string().trim().max(300).optional().default(""),
   cardImageUrl: z.string().trim().min(1),
   fullImageUrl: z.string().trim().min(1),
+  galleryImages: z.array(z.string().trim().min(1)).max(20).optional().default([]),
   isActive: z.boolean().optional().default(true),
   isNewArrival: z.boolean().optional().default(true),
   isFeatured: z.boolean().optional().default(false),
@@ -68,12 +69,16 @@ export async function GET() {
       const vars = varRows.filter((v) => v.productId === p.id);
       const cardImageUrl = imgs.find((i) => i.kind === "card")?.url ?? imgs[0]?.url ?? "";
       const fullImageUrl = imgs.find((i) => i.kind === "full")?.url ?? imgs[0]?.url ?? "";
+      const galleryImages = imgs
+        .filter((i) => i.kind === "gallery")
+        .map((i) => i.url);
 
       return {
         ...p,
         createdAt: p.createdAt.toISOString(),
         cardImageUrl,
         fullImageUrl,
+        galleryImages,
         images: imgs,
         variants: vars,
       };
@@ -139,6 +144,14 @@ export async function POST(request: NextRequest) {
         })
         .returning();
 
+      const extraGallery = Array.from(
+        new Set(
+          (data.galleryImages ?? []).filter(
+            (url) => url !== data.fullImageUrl && url !== data.cardImageUrl
+          )
+        )
+      );
+
       await tx.insert(productImages).values([
         {
           productId: productRow.id,
@@ -154,6 +167,13 @@ export async function POST(request: NextRequest) {
           kind: "card",
           position: 1,
         },
+        ...extraGallery.map((url, idx) => ({
+          productId: productRow.id,
+          url,
+          altBn: `${data.nameBn} গ্যালারি ${idx + 1}`,
+          kind: "gallery",
+          position: 2 + idx,
+        })),
       ]);
 
       const skuPrefix = data.slug.replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase();
