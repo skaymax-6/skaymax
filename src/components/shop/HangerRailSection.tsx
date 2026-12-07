@@ -2,9 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ViewTransition, useEffect, useRef, useState } from "react";
+import { ViewTransition, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { motion, MotionConfig } from "motion/react";
+import { motion } from "motion/react";
 import { formatBdtBn, toBnDigits } from "@/lib/money";
 import type { CatalogProductDto } from "@/features/catalog/types";
 import type { StorefrontCmsConfig } from "@/features/cms/schema";
@@ -26,14 +26,12 @@ function HangerHookSvg() {
       fill="none"
       aria-hidden="true"
     >
-      {/* Hook curved over the horizontal rail */}
       <path
         d="M40 3 C40 0, 48 0, 48 6 C48 11, 40 12, 40 18 L40 24"
         stroke="currentColor"
         strokeWidth="2.8"
         strokeLinecap="round"
       />
-      {/* Wooden/brass hanger shoulder */}
       <path
         d="M40 23 L8 46 Q6 48, 9 50 L71 50 Q74 48, 72 46 Z"
         stroke="currentColor"
@@ -46,7 +44,6 @@ function HangerHookSvg() {
 }
 
 export function HangerRailSection({ products, cms }: HangerRailSectionProps) {
-  const sectionRef = useRef<HTMLElement>(null);
   const railWrapRef = useRef<HTMLDivElement>(null);
   const [scrollRatio, setScrollRatio] = useState(0);
   const dragState = useRef<{ active: boolean; startX: number; scrollLeft: number; moved: boolean }>({
@@ -55,48 +52,6 @@ export function HangerRailSection({ products, cms }: HangerRailSectionProps) {
     scrollLeft: 0,
     moved: false,
   });
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!section || products.length === 0) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let ctxRevert: (() => void) | undefined;
-
-    void Promise.all([import("gsap"), import("gsap/ScrollTrigger")]).then(
-      ([gsapMod, stMod]) => {
-        if (!sectionRef.current) return;
-        const gsap = gsapMod.default;
-        const { ScrollTrigger } = stMod;
-        gsap.registerPlugin(ScrollTrigger);
-
-        const ctx = gsap.context(() => {
-          const hangers = gsap.utils.toArray<HTMLElement>(".skx-hanger", section);
-          gsap.fromTo(
-            hangers,
-            { y: 26, opacity: 0, rotate: -3.5 },
-            {
-              y: 0,
-              opacity: 1,
-              rotate: 0,
-              duration: 0.72,
-              stagger: 0.08,
-              ease: "power3.out",
-              scrollTrigger: {
-                trigger: section,
-                start: "top 80%",
-                once: true,
-              },
-            }
-          );
-        }, section);
-
-        ctxRevert = () => ctx.revert();
-      }
-    );
-
-    return () => ctxRevert?.();
-  }, [products.length]);
 
   if (products.length === 0) return null;
 
@@ -137,77 +92,74 @@ export function HangerRailSection({ products, cms }: HangerRailSectionProps) {
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <section ref={sectionRef} id="collection" className="pt-16 pb-10 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto max-w-[780px] px-4 sm:px-6 lg:px-8"
+    <section id="collection" className="pt-12 pb-10 text-center">
+      <motion.div
+        initial={{ opacity: 0, y: 14 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        className="mx-auto max-w-[820px] px-4 sm:px-6 lg:px-8"
+      >
+        <h2 className="font-[family-name:var(--font-head)] text-[clamp(26px,3.6vw,40px)] leading-[1.25] font-bold text-[var(--peach-ink)]">
+          {cms.hangerTitle}
+        </h2>
+        <p className="mt-2 text-base text-[var(--peach-muted)]">
+          {cms.hangerSubtitle}
+        </p>
+
+        <ul className="mt-5 flex list-none flex-wrap items-center justify-center gap-3 p-0 text-sm font-medium text-[var(--peach-ink)]">
+          <li className="rounded border-l-4 border-[var(--orange)] bg-[var(--peach-surface)] px-4 py-2 shadow-[0_6px_16px_-10px_rgba(120,80,40,0.3)]">
+            ক্যাশ অন ডেলিভারি
+          </li>
+          <li className="rounded border-l-4 border-[var(--orange)] bg-[var(--peach-surface)] px-4 py-2 shadow-[0_6px_16px_-10px_rgba(120,80,40,0.3)]">
+            সারা দেশে ডেলিভারি ({cms.deliveryEtaDhakaBn})
+          </li>
+          <li className="rounded border-l-4 border-[var(--orange)] bg-[var(--peach-surface)] px-4 py-2 shadow-[0_6px_16px_-10px_rgba(120,80,40,0.3)]">
+            {toBnDigits(cms.sizeExchangeDays)} দিনে সাইজ বদল
+          </li>
+        </ul>
+      </motion.div>
+
+      {/* Hanger Rail */}
+      <div className="relative mt-9">
+        <button
+          type="button"
+          onClick={() => scrollRail(-1)}
+          aria-label="আগের"
+          className="absolute top-[42%] left-3 z-20 hidden h-11 w-11 cursor-pointer place-items-center rounded-full border border-[var(--peach-line)] bg-[var(--peach-surface)] text-[var(--peach-ink)] shadow-md transition-all hover:border-[var(--orange)] hover:bg-[#171311] hover:text-white md:grid"
         >
-          <p className="font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.22em] text-[#9e4c00] uppercase">
-            {cms.hangerKicker}
-          </p>
-          <h2 className="mt-1.5 font-[family-name:var(--font-head)] text-[clamp(26px,3.6vw,40px)] leading-[1.25] font-bold text-[var(--peach-ink)]">
-            {cms.hangerTitle}
-          </h2>
-          <p className="mt-2 text-base text-[var(--peach-muted)]">
-            {cms.hangerSubtitle}
-          </p>
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollRail(1)}
+          aria-label="পরের"
+          className="absolute top-[42%] right-3 z-20 hidden h-11 w-11 cursor-pointer place-items-center rounded-full border border-[var(--peach-line)] bg-[var(--peach-surface)] text-[var(--peach-ink)] shadow-md transition-all hover:border-[var(--orange)] hover:bg-[#171311] hover:text-white md:grid"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
 
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-semibold tracking-wide text-[var(--peach-muted)]">
-            <span>ক্যাশ অন ডেলিভারি</span>
-            <span aria-hidden="true" className="text-[var(--orange)]">◆</span>
-            <span>ঢাকায় {cms.deliveryEtaDhakaBn}</span>
-            <span aria-hidden="true" className="text-[var(--orange)]">◆</span>
-            <span>{toBnDigits(cms.sizeExchangeDays)} দিনে সাইজ বদল</span>
-            <span aria-hidden="true" className="text-[var(--orange)]">◆</span>
-            <Link href="/new-arrivals" className="font-bold text-[#9e4c00] hover:underline">
-              সব New Arrivals দেখুন →
-            </Link>
-          </div>
-        </motion.div>
+        <div
+          ref={railWrapRef}
+          onScroll={updateRailProgress}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerLeave={onPointerUp}
+          className="skx-rail-scroll cursor-grab overflow-x-auto pb-6 select-none active:cursor-grabbing"
+        >
+          <div className="relative mx-auto flex min-w-max justify-start gap-5 px-[5vw] pt-[12px] before:absolute before:top-[16px] before:right-0 before:left-0 before:h-[5px] before:bg-gradient-to-b before:from-[#6b5a4d] before:to-[#29211b] md:justify-center md:gap-8 md:px-[4vw]">
+            {products.map((item, idx) => {
+              const isOos = !item.inStock;
+              return (
+                <article
+                  key={item.id}
+                  style={{ animationDelay: `${Math.min(idx, 6) * 90}ms` }}
+                  className="skx-hanger skx-hanger-intro group relative w-[158px] flex-none text-center sm:w-[196px] md:w-[225px]"
+                >
+                  <HangerHookSvg />
 
-        {/* Hanger Rail */}
-        <div className="relative mt-9">
-          <button
-            type="button"
-            onClick={() => scrollRail(-1)}
-            aria-label="আগের"
-            className="absolute top-[42%] left-3 z-20 hidden h-11 w-11 cursor-pointer place-items-center border border-[var(--peach-line)] bg-[var(--peach-surface)]/92 text-[var(--peach-ink)] shadow-md backdrop-blur-xs transition-all hover:border-[var(--orange)] hover:bg-[#171311] hover:text-white md:grid"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollRail(1)}
-            aria-label="পরের"
-            className="absolute top-[42%] right-3 z-20 hidden h-11 w-11 cursor-pointer place-items-center border border-[var(--peach-line)] bg-[var(--peach-surface)]/92 text-[var(--peach-ink)] shadow-md backdrop-blur-xs transition-all hover:border-[var(--orange)] hover:bg-[#171311] hover:text-white md:grid"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-
-          <div
-            ref={railWrapRef}
-            onScroll={updateRailProgress}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerLeave={onPointerUp}
-            className="skx-rail-scroll cursor-grab overflow-x-auto pb-6 select-none active:cursor-grabbing"
-          >
-            <div className="relative mx-auto flex min-w-max justify-start gap-5 px-[5vw] pt-[12px] before:absolute before:top-[16px] before:right-0 before:left-0 before:h-[5px] before:bg-gradient-to-b before:from-[#6b5a4d] before:to-[#29211b] md:justify-center md:gap-8 md:px-[4vw]">
-              {products.map((item) => {
-                const isOos = !item.inStock;
-                return (
-                  <article
-                    key={item.id}
-                    className="skx-hanger group relative w-[178px] flex-none text-center sm:w-[205px] md:w-[225px]"
-                  >
-                    <HangerHookSvg />
-
-                    <div className="skx-sheen relative overflow-hidden border-[5px] border-[#fcf9f4] bg-[#faf8f5] shadow-[0_18px_28px_-12px_rgba(20,14,10,0.38)] transition-all duration-300 group-hover:-translate-y-1.5 group-hover:ring-2 group-hover:ring-[var(--orange)]">
+                  <div className="skx-sheen relative overflow-hidden rounded-[4px] border-[5px] border-white bg-[#faf8f5] shadow-[0_18px_28px_-12px_rgba(20,14,10,0.38)] transition-transform duration-300 will-change-transform group-hover:-translate-y-1 group-hover:ring-2 group-hover:ring-[var(--orange)]">
                     <Link
                       href={`/products/${item.slug}`}
                       onClick={(e) => {
@@ -224,8 +176,9 @@ export function HangerRailSection({ products, cms }: HangerRailSectionProps) {
                           alt={`${item.nameBn} পাঞ্জাবি`}
                           width={535}
                           height={1312}
+                          sizes="(max-width: 640px) 178px, 225px"
                           draggable={false}
-                          className="aspect-[3/4] w-full object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
+                          className="aspect-[535/1312] w-full object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
                         />
                       </ViewTransition>
                     </Link>
@@ -277,12 +230,11 @@ export function HangerRailSection({ products, cms }: HangerRailSectionProps) {
               }}
             />
           </div>
-          <span className="font-[family-name:var(--font-editorial)] text-[11px] font-semibold tracking-[0.2em] text-[var(--peach-muted)] uppercase italic">
+          <span className="font-[family-name:var(--font-head)] text-[11px] font-semibold tracking-[0.14em] text-[var(--peach-muted)] uppercase">
             Drag Rack
           </span>
         </div>
       </div>
     </section>
-    </MotionConfig>
   );
 }

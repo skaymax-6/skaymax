@@ -32,7 +32,7 @@ export default function ShopLayout({
 }) {
   return (
     <SmoothScrollProvider>
-      <div className="skx-atelier-grain flex min-h-screen flex-col pb-[60px] md:pb-0">
+      <div className="flex min-h-screen flex-col pb-[60px] md:pb-0">
         <Suspense fallback={<ShopHeader />}>
           <ShopHeaderFromDb />
         </Suspense>

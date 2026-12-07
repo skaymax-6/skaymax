@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { motion } from "motion/react";
 
 const STORY_FRAMES = [
   {
@@ -28,86 +28,10 @@ const STORY_FRAMES = [
 ] as const;
 
 export function FabricStoryScene() {
-  const containerRef = useRef<HTMLElement>(null);
-  const loadedRef = useRef(false);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el || loadedRef.current) return;
-
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) return;
-
-    let ctxRevert: (() => void) | undefined;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting) || loadedRef.current) return;
-        loadedRef.current = true;
-        observer.disconnect();
-
-        void Promise.all([import("gsap"), import("gsap/ScrollTrigger")]).then(
-          ([gsapMod, stMod]) => {
-            if (!containerRef.current) return;
-            const gsap = gsapMod.default;
-            const { ScrollTrigger } = stMod;
-            gsap.registerPlugin(ScrollTrigger);
-
-            const mm = gsap.matchMedia();
-            mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-              const cards = gsap.utils.toArray<HTMLElement>(".skx-story-card", containerRef.current);
-              const imgs = gsap.utils.toArray<HTMLElement>(".skx-story-img", containerRef.current);
-
-              const tl = gsap.timeline({
-                scrollTrigger: {
-                  trigger: containerRef.current,
-                  start: "top 14%",
-                  end: "+=480",
-                  pin: true,
-                  scrub: 0.6,
-                },
-              });
-
-              cards.forEach((card, i) => {
-                if (i === 0) return;
-                tl.fromTo(
-                  card,
-                  { opacity: 0.35, y: 20 },
-                  { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" },
-                  i * 0.4
-                );
-              });
-
-              imgs.forEach((img, i) => {
-                tl.fromTo(
-                  img,
-                  { scale: 1 },
-                  { scale: 1.07, duration: 0.6, ease: "none" },
-                  i * 0.3
-                );
-              });
-            });
-
-            ctxRevert = () => mm.revert();
-          }
-        );
-      },
-      { rootMargin: "200px 0px" }
-    );
-
-    observer.observe(el);
-
-    return () => {
-      observer.disconnect();
-      ctxRevert?.();
-    };
-  }, []);
-
   return (
     <section
-      ref={containerRef}
       aria-label="কাপড় ও ফিনিশিং স্টোরি"
-      className="mx-auto mt-20 max-w-[1280px] border-t border-[var(--peach-line)] px-[4vw] pt-14"
+      className="mx-auto mt-20 max-w-[1280px] border-t border-[var(--peach-line)] px-4 pt-14 sm:px-6 lg:px-8"
     >
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -124,19 +48,27 @@ export function FabricStoryScene() {
       </div>
 
       <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-        {STORY_FRAMES.map((frame) => (
-          <article key={frame.step} className="skx-story-card group">
-            <div className="skx-sheen relative overflow-hidden border border-[var(--peach-line)] bg-[#ece5dc]">
+        {STORY_FRAMES.map((frame, idx) => (
+          <motion.article
+            key={frame.step}
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.14 }}
+            transition={{ duration: 0.42, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className="skx-story-card group"
+          >
+            <div className="skx-sheen relative overflow-hidden rounded-lg border border-[var(--peach-line)] bg-[#ece5dc]">
               <Image
                 src={frame.img}
                 alt={frame.alt}
                 width={360}
                 height={270}
-                className="skx-story-img aspect-[4/3] w-full object-cover"
+                sizes="(max-width: 768px) 92vw, 380px"
+                className="aspect-[4/3] w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
               />
             </div>
             <div className="pt-4">
-              <p className="font-[family-name:var(--font-editorial)] text-sm font-bold tracking-wider text-[#9e4c00] italic">
+              <p className="font-[family-name:var(--font-head)] text-xs font-bold tracking-wider text-[#b85a00]">
                 {frame.step}
               </p>
               <h3 className="mt-1 font-[family-name:var(--font-head)] text-lg font-bold text-[var(--peach-ink)] transition-colors group-hover:text-[var(--orange)]">
@@ -146,7 +78,7 @@ export function FabricStoryScene() {
                 {frame.copy}
               </p>
             </div>
-          </article>
+          </motion.article>
         ))}
       </div>
     </section>

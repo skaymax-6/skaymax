@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BellRing, MessageCircle, Phone, Search, Users } from "lucide-react";
-import { formatBdtBn, toBnDigits } from "@/lib/money";
+import { BellRing, Download, MessageCircle, Phone, Search, Users } from "lucide-react";
+import { formatBdtEn } from "@/lib/money";
 
 interface CustomerRow {
   phone: string;
@@ -28,6 +28,10 @@ interface StockAlertRow {
   notifiedAt: string | null;
 }
 
+function escapeCsvCell(value: string | number): string {
+  return `"${String(value).replace(/"/g, '""')}"`;
+}
+
 export function AdminCustomersClient() {
   const [tab, setTab] = useState<"customers" | "alerts">("customers");
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
@@ -47,14 +51,14 @@ export function AdminCustomersClient() {
         };
         if (!active) return;
         if (!res.ok) {
-          setErr(data.error ?? "তথ্য লোড করা যায়নি।");
+          setErr(data.error ?? "Failed to load customer records.");
           return;
         }
         setCustomers(data.customers ?? []);
         setAlerts(data.alerts ?? []);
       })
       .catch(() => {
-        if (active) setErr("নেটওয়ার্ক সমস্যা।");
+        if (active) setErr("Network error while loading data.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -84,16 +88,87 @@ export function AdminCustomersClient() {
   });
 
   const waitingCount = alerts.filter((a) => a.status === "waiting").length;
+  const repeatBuyersCount = customers.filter((c) => c.totalOrders > 1).length;
+
+  function exportCustomersCsv() {
+    const header = [
+      "Customer Name",
+      "Phone",
+      "District",
+      "Total Orders",
+      "Delivered",
+      "Cancelled/Returned",
+      "Total Spent (BDT)",
+      "Last Order",
+    ];
+    const rows = filteredCustomers.map((c) =>
+      [
+        c.latestName,
+        c.phone,
+        c.latestDistrict,
+        c.totalOrders,
+        c.deliveredCount,
+        c.cancelledOrReturnedCount,
+        c.totalSpent,
+        new Date(c.lastOrderAt).toISOString(),
+      ]
+        .map(escapeCsvCell)
+        .join(",")
+    );
+    const csv = [header.map(escapeCsvCell).join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "skaymax-customers.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
+          <p className="font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.2em] text-[#9c4c00] uppercase">
+            CRM &amp; Waitlist
+          </p>
           <h1 className="font-[family-name:var(--font-head)] text-2xl font-bold">
-            ক্রেতা ও স্টক ওয়েটলিস্ট
+            Customers &amp; Stock Alerts
           </h1>
           <p className="text-sm text-[#5b534e]">
-            সব অর্ডারকারী ক্রেতার ইতিহাস, বিশ্বাসযোগ্যতা স্কোর এবং স্টক-আউট প্রোডাক্টের অনুরোধ।
+            Buyer order history, COD reliability indicators, and out-of-stock notification requests.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={exportCustomersCsv}
+          disabled={filteredCustomers.length === 0}
+          className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-xl border border-[#dcd4ca] bg-white px-4 py-2.5 text-xs font-bold text-[#141414] hover:border-[var(--orange)] disabled:opacity-50"
+        >
+          <Download className="h-3.5 w-3.5 text-[#9c4c00]" />
+          Export Customers CSV
+        </button>
+      </div>
+
+      {/* CRM Summary KPI Row */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-xl border border-[#dcd4ca] bg-white px-4 py-3">
+          <p className="text-[10px] font-bold text-[#5b534e] uppercase">Unique Customers</p>
+          <p className="mt-1 font-[family-name:var(--font-head)] text-xl font-extrabold">
+            {customers.length}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[#dcd4ca] bg-white px-4 py-3">
+          <p className="text-[10px] font-bold text-[#5b534e] uppercase">Repeat Buyers</p>
+          <p className="mt-1 font-[family-name:var(--font-head)] text-xl font-extrabold text-[#15803d]">
+            {repeatBuyersCount}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[#dcd4ca] bg-white px-4 py-3">
+          <p className="text-[10px] font-bold text-[#5b534e] uppercase">Waiting Alerts</p>
+          <p className="mt-1 font-[family-name:var(--font-head)] text-xl font-extrabold text-[#9c4c00]">
+            {waitingCount}
           </p>
         </div>
       </div>
@@ -111,7 +186,7 @@ export function AdminCustomersClient() {
             }`}
           >
             <Users className="h-3.5 w-3.5 text-[var(--orange)]" />
-            ক্রেতা ডিরেক্টরি ({toBnDigits(customers.length)})
+            Customer Directory ({customers.length})
           </button>
 
           <button
@@ -124,7 +199,7 @@ export function AdminCustomersClient() {
             }`}
           >
             <BellRing className="h-3.5 w-3.5 text-[var(--orange)]" />
-            স্টক অ্যালার্ট ({toBnDigits(waitingCount)} অপেক্ষমাণ)
+            Stock Alerts ({waitingCount} waiting)
           </button>
         </div>
 
@@ -134,7 +209,7 @@ export function AdminCustomersClient() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="নাম, মোবাইল বা জেলা খুঁজুন..."
+            placeholder="Search name, phone, district..."
             className="h-9 w-full rounded-lg border border-[#dcd4ca] bg-[#faf7f3] pr-3 pl-9 text-sm focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
           />
         </div>
@@ -151,7 +226,7 @@ export function AdminCustomersClient() {
       ) : tab === "customers" ? (
         filteredCustomers.length === 0 ? (
           <div className="rounded-xl border border-[#dcd4ca] bg-white p-8 text-center text-sm text-[#5b534e]">
-            কোনো ক্রেতার তথ্য পাওয়া যায়নি।
+            No customer records found.
           </div>
         ) : (
           <div className="grid gap-3">
@@ -169,15 +244,15 @@ export function AdminCustomersClient() {
                       </h2>
                       {c.cancelledOrReturnedCount > 0 ? (
                         <span className="rounded-full bg-[#fdecec] px-2.5 py-0.5 text-[11px] font-bold text-[#c4201c]">
-                          সতর্কতা · {toBnDigits(c.cancelledOrReturnedCount)} বাতিল
+                          Risk · {c.cancelledOrReturnedCount} cancelled
                         </span>
                       ) : c.deliveredCount > 0 ? (
                         <span className="rounded-full bg-[#e9f9ef] px-2.5 py-0.5 text-[11px] font-bold text-[#15803d]">
-                          বিশ্বস্ত ক্রেতা ({toBnDigits(c.deliveredCount)})
+                          Trusted Buyer ({c.deliveredCount})
                         </span>
                       ) : (
                         <span className="rounded-full bg-[#fff5eb] px-2.5 py-0.5 text-[11px] font-semibold text-[#9c4c00]">
-                          নতুন ক্রেতা
+                          New Buyer
                         </span>
                       )}
                     </div>
@@ -185,16 +260,16 @@ export function AdminCustomersClient() {
                       {c.phone} · {c.latestDistrict}
                     </p>
                     <p className="text-xs text-[#6b645e]">
-                      মোট অর্ডার: {toBnDigits(c.totalOrders)}টি · সর্বশেষ:{" "}
-                      {new Date(c.lastOrderAt).toLocaleDateString("bn-BD")}
+                      Total Orders: {c.totalOrders} · Last:{" "}
+                      {new Date(c.lastOrderAt).toLocaleDateString("en-GB")}
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
                     <div className="text-left sm:text-right">
-                      <p className="text-[11px] font-bold text-[#6b645e] uppercase">মোট ক্রয়</p>
+                      <p className="text-[11px] font-bold text-[#6b645e] uppercase">Total Spent</p>
                       <p className="font-[family-name:var(--font-head)] text-lg font-extrabold text-[#141414]">
-                        {formatBdtBn(c.totalSpent)}
+                        {formatBdtEn(c.totalSpent)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -203,7 +278,7 @@ export function AdminCustomersClient() {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-[#dcd4ca] bg-[#faf7f3] px-3 py-1.5 text-xs font-bold hover:border-[var(--orange)]"
                       >
                         <Phone className="h-3.5 w-3.5" />
-                        কল
+                        Call
                       </a>
                       <a
                         href={`https://wa.me/${waPhone}`}
@@ -223,7 +298,7 @@ export function AdminCustomersClient() {
         )
       ) : filteredAlerts.length === 0 ? (
         <div className="rounded-xl border border-[#dcd4ca] bg-white p-8 text-center text-sm text-[#5b534e]">
-          কোনো স্টক রিকোয়েস্ট পাওয়া যায়নি।
+          No stock alert requests found.
         </div>
       ) : (
         <div className="grid gap-3">
@@ -238,7 +313,7 @@ export function AdminCustomersClient() {
                     {a.productNameBn}
                   </span>
                   <span className="rounded bg-[#161412] px-2 py-0.5 text-xs font-bold text-white">
-                    সাইজ {a.size}
+                    Size {a.size}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -247,20 +322,23 @@ export function AdminCustomersClient() {
                         : "bg-[#e9f9ef] text-[#15803d]"
                     }`}
                   >
-                    {a.status === "waiting" ? "অপেক্ষমাণ" : "SMS পাঠানো হয়েছে"}
+                    {a.status === "waiting" ? "Waiting" : "SMS Sent"}
                   </span>
                 </div>
                 <p className="text-sm text-[#4d4d4d]">
-                  মোবাইল: <strong>{a.phone}</strong> · অনুরোধ:{" "}
-                  {new Date(a.createdAt).toLocaleString("bn-BD")}
+                  Phone: <strong>{a.phone}</strong> · Requested:{" "}
+                  {new Date(a.createdAt).toLocaleString("en-GB", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
                 </p>
               </div>
 
               <Link
-                href="/admin/products"
+                href="/admin/low-stock"
                 className="inline-flex w-fit items-center gap-1.5 rounded-lg border-b-2 border-[var(--orange)] bg-[#161412] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--red)]"
               >
-                স্টক আপডেট করুন →
+                Restock Size →
               </Link>
             </article>
           ))}

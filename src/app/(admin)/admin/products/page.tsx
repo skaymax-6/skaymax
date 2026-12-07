@@ -1,25 +1,22 @@
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
-import { AdminProductsClient } from "@/components/admin/AdminProductsClient";
-import { AdminShell } from "@/components/admin/AdminShell";
-import { getServerAuthSession, hasAdminOrStaffRole } from "@/features/auth/server";
+import { AdminSectionGate } from "@/components/admin/AdminSectionGate";
 
-async function AdminProductsGate() {
-  const actor = await getServerAuthSession();
-  if (!actor || !hasAdminOrStaffRole(actor.role)) {
-    redirect("/admin");
+const LEGACY_VIEW_REDIRECTS: Record<string, string> = {
+  "new-arrival": "/admin/new-arrivals",
+  panjabi: "/admin/panjabi",
+  "emirati-thobe": "/admin/emirati-thobe",
+  hero: "/admin/hero-featured",
+  oos: "/admin/low-stock",
+};
+
+export default async function AdminProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const sp = await searchParams;
+  if (sp.view && LEGACY_VIEW_REDIRECTS[sp.view]) {
+    redirect(LEGACY_VIEW_REDIRECTS[sp.view]);
   }
-  return (
-    <AdminShell actor={actor}>
-      <AdminProductsClient />
-    </AdminShell>
-  );
-}
-
-export default function AdminProductsPage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-[#f4f4f2]" />}>
-      <AdminProductsGate />
-    </Suspense>
-  );
+  return <AdminSectionGate section="all" />;
 }

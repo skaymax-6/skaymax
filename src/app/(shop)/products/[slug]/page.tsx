@@ -5,8 +5,10 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { ProductDetailClient } from "@/components/shop/ProductDetailClient";
-import { getDeliveryFeeConfig, PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
+import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
 import { getProductBySlug } from "@/features/catalog/queries";
+import { getLiveDeliveryFeeConfig } from "@/features/cms/queries";
+import { formatDbUnavailableMessage } from "@/lib/utils";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -47,7 +49,7 @@ async function ProductDetailContent({ params, searchParams }: ProductPageProps) 
   try {
     data = await getProductBySlug(slug);
   } catch (err) {
-    console.error("[ProductPage] Failed to load product:", err);
+    console.warn("[ProductPage] Database unavailable:", formatDbUnavailableMessage(err));
     return (
       <div className="rounded-2xl border border-[#e3d9cc] bg-[var(--peach-surface)] p-8 text-center">
         <p className="text-base font-medium">
@@ -79,7 +81,7 @@ async function ProductDetailContent({ params, searchParams }: ProductPageProps) 
     },
   };
 
-  const deliveryFees = getDeliveryFeeConfig();
+  const deliveryFees = await getLiveDeliveryFeeConfig();
 
   return (
     <>

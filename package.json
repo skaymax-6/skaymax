@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -21,7 +21,8 @@
     "db:export": "tsx scripts/export-data.ts",
     "db:import": "tsx scripts/import-data.ts",
     "worker:dev": "tsx worker/index.ts",
-    "assets:extract": "node scripts/extract-assets.mjs"
+    "assets:extract": "node scripts/extract-assets.mjs",
+    "storage:sync-r2": "tsx scripts/migrate-images-r2.ts"
   },
   "dependencies": {
     "@types/canvas-confetti": "^1.9.0",

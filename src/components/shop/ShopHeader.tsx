@@ -7,7 +7,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig, useScroll, useSpring } from "motion/react";
 import { Phone, Search, ShoppingBag, User } from "lucide-react";
 import { STORE_INFO } from "@/lib/config/business";
-import { formatBdtBn, toBnDigits } from "@/lib/money";
+import { formatBdtBn } from "@/lib/money";
 import { useCartStore } from "@/features/cart/store";
 import type { CatalogProductDto } from "@/features/catalog/types";
 import type { StorefrontCmsConfig } from "@/features/cms/schema";
@@ -35,6 +35,11 @@ function ShopDesktopNavLinks({ activePathname }: { activePathname: string | null
       active: Boolean(activePathname?.startsWith("/about")),
     },
     {
+      href: "/track",
+      label: "Order Track",
+      active: Boolean(activePathname?.startsWith("/track")),
+    },
+    {
       href: "/contact",
       label: "Contact",
       active: Boolean(activePathname?.startsWith("/contact")),
@@ -44,16 +49,16 @@ function ShopDesktopNavLinks({ activePathname }: { activePathname: string | null
   return (
     <nav
       aria-label="Main menu"
-      className="mx-auto hidden max-w-[1280px] items-center justify-center gap-9 border-t border-[var(--peach-line)] px-4 py-3 whitespace-nowrap sm:px-6 md:flex lg:px-8"
+      className="mx-auto hidden max-w-[1380px] items-center justify-center gap-8 border-t border-[#e6dccf] px-4 py-3 whitespace-nowrap sm:px-6 md:flex md:px-10 lg:px-12 [html[data-theme='dark']_&]:border-[#2e2724]"
     >
       {links.map((navItem) => (
         <Link
           key={navItem.href}
           href={navItem.href}
-          className={`group relative inline-flex items-center gap-1.5 py-1 font-[family-name:var(--font-head)] text-xs font-bold tracking-[0.14em] uppercase transition-colors ${
+          className={`group relative inline-flex shrink-0 items-center gap-1.5 py-0.5 font-[family-name:var(--font-head)] text-[13px] font-semibold tracking-[0.08em] uppercase transition-colors ${
             navItem.active
               ? "text-[var(--orange)]"
-              : "text-[var(--peach-ink)] hover:text-[var(--orange)]"
+              : "text-[#1c1714] hover:text-[var(--orange)] [html[data-theme='dark']_&]:text-[#f0ebe7]"
           }`}
         >
           <span>{navItem.label}</span>
@@ -81,8 +86,6 @@ function ShopDesktopNavWithPathname() {
 }
 
 export function ShopHeader({ cms }: ShopHeaderProps) {
-  const topAnnouncementText = cms?.topAnnouncementText ?? "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি";
-  const sizeExchangeDays = cms?.sizeExchangeDays ?? STORE_INFO.sizeExchangeDays;
   const phoneDisplay = cms?.phoneDisplay ?? STORE_INFO.phoneDisplay;
   const whatsappNumber = cms?.whatsappNumber ?? STORE_INFO.whatsappNumber;
   const router = useRouter();
@@ -167,24 +170,8 @@ export function ShopHeader({ cms }: ShopHeaderProps) {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--peach-line)] bg-[var(--peach-surface)]/95 text-[var(--peach-ink)] backdrop-blur-md">
-      {/* Top Promo Announcement Bar */}
-      <div className="bg-[#161616] py-1.5 text-center text-xs font-medium text-[#f2f2f0]">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 sm:px-6 lg:px-8">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" aria-hidden="true" />
-            {topAnnouncementText}
-          </span>
-          <span className="hidden text-white/35 sm:inline">|</span>
-          <span className="hidden sm:inline">{toBnDigits(sizeExchangeDays)} দিনে সহজ সাইজ বদল</span>
-          <span className="hidden text-white/35 md:inline">|</span>
-          <Link href="/track" className="font-semibold text-[var(--orange)] hover:underline">
-            অর্ডার ট্র্যাক করুন →
-          </Link>
-        </div>
-      </div>
-
-      <div className="mx-auto grid max-w-[1280px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 px-4 pt-2.5 pb-3 sm:px-6 md:grid-cols-[auto_minmax(260px,1fr)_auto] md:gap-8 md:py-3 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-[#eadfd2] bg-white/95 text-[#1c1714] backdrop-blur-md [html[data-theme='dark']_&]:border-[#2e2724] [html[data-theme='dark']_&]:bg-[#171311]/95 [html[data-theme='dark']_&]:text-[#f0ebe7]">
+      <div className="mx-auto grid max-w-[1380px] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 px-4 py-2.5 sm:px-6 md:grid-cols-[auto_minmax(260px,1fr)_auto] md:gap-8 md:px-10 md:py-3 lg:px-12">
         <Link href="/" aria-label="SkayMax home" className="order-1 justify-self-start">
           <Image
             src="/images/logo/skaymax-light.webp"
@@ -192,7 +179,7 @@ export function ShopHeader({ cms }: ShopHeaderProps) {
             width={202}
             height={60}
             priority
-            className="h-[46px] w-auto md:h-[56px] [html[data-theme='dark']_&]:hidden"
+            className="h-[46px] w-auto md:h-[58px] [html[data-theme='dark']_&]:hidden"
           />
           <Image
             src="/images/logo/skaymax-dark.webp"
@@ -200,7 +187,7 @@ export function ShopHeader({ cms }: ShopHeaderProps) {
             width={202}
             height={60}
             priority
-            className="hidden h-[46px] w-auto md:h-[56px] [html[data-theme='dark']_&]:block"
+            className="hidden h-[46px] w-auto md:h-[58px] [html[data-theme='dark']_&]:block"
           />
         </Link>
 
@@ -214,10 +201,10 @@ export function ShopHeader({ cms }: ShopHeaderProps) {
                 setQuery(e.target.value);
                 setSearchOpen(true);
               }}
-              placeholder="খুঁজুন (যেমন: গ্রে, কালো, thobe, green)"
+              placeholder="Search (যেমন: গ্রে, কালো, thobe, green)"
               aria-label="পাঞ্জাবি ও থোব খুঁজুন"
               autoComplete="off"
-              className="h-11 w-full rounded-lg border border-[#e3d9cc] bg-[#faf7f3] pr-12 pl-4 text-[15px] text-[#1c1714] placeholder:font-medium placeholder:text-[#6b6b6b] focus-visible:outline-2 focus-visible:outline-[var(--orange)] md:h-12"
+              className="h-11 w-full rounded-lg border border-[#eadfd2] bg-[#faf7f3] pr-12 pl-4 text-[15px] text-[#1c1714] placeholder:font-medium placeholder:text-[#6b6b6b] focus-visible:outline-2 focus-visible:outline-[var(--orange)] md:h-12"
             />
             <button
               type="submit"

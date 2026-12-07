@@ -2,62 +2,55 @@
 
 import type { ReactNode } from "react";
 import { useEffect } from "react";
+import Lenis from "lenis";
+import { MotionConfig } from "motion/react";
 
 interface SmoothScrollProviderProps {
   children: ReactNode;
 }
 
 /**
- * Integrates Lenis inertia scrolling with GSAP ScrollTrigger across all shop pages.
- * Respects `prefers-reduced-motion: reduce` by leaving native scrolling active.
+ * Provides GPU-composited silky desktop wheel gliding via Lenis while keeping
+ * native touch scrolling on mobile devices and honoring reduced-motion settings.
  */
 export function SmoothScrollProvider({ children }: SmoothScrollProviderProps) {
   useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
+    if (typeof window === "undefined") return;
 
-    let destroyed = false;
-    let cleanup: (() => void) | undefined;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
+    if (prefersReducedMotion || !hasFinePointer) {
+      return;
+    }
 
-    void Promise.all([
-      import("lenis"),
-      import("gsap"),
-      import("gsap/ScrollTrigger"),
-    ]).then(([lenisMod, gsapMod, stMod]) => {
-      if (destroyed) return;
-      const Lenis = lenisMod.default;
-      const gsap = gsapMod.default;
-      const { ScrollTrigger } = stMod;
-
-      gsap.registerPlugin(ScrollTrigger);
-
-      const lenis = new Lenis({
-        duration: 1.15,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        smoothWheel: true,
-        touchMultiplier: 1.4,
-      });
-
-      lenis.on("scroll", ScrollTrigger.update);
-
-      const tick = (time: number) => {
-        lenis.raf(time * 1000);
-      };
-
-      gsap.ticker.add(tick);
-      gsap.ticker.lagSmoothing(0);
-
-      cleanup = () => {
-        gsap.ticker.remove(tick);
-        lenis.destroy();
-      };
+    const lenis = new Lenis({
+      autoRaf: true,
+      lerp: 0.13,
+      wheelMultiplier: 0.95,
+      smoothWheel: true,
+      syncTouch: false,
     });
 
+    const handleHashClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest?.('a[href^="#"]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const hash = anchor.getAttribute("href");
+      if (!hash || hash === "#") return;
+      const el = document.querySelector(hash);
+      if (el instanceof HTMLElement) {
+        event.preventDefault();
+        lenis.scrollTo(el, { offset: -84 });
+      }
+    };
+
+    document.addEventListener("click", handleHashClick);
+
     return () => {
-      destroyed = true;
-      cleanup?.();
+      document.removeEventListener("click", handleHashClick);
+      lenis.destroy();
     };
   }, []);
 
-  return <>{children}</>;
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
 }

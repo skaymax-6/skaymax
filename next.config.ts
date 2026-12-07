@@ -1,5 +1,33 @@
 import type { NextConfig } from "next";
 
+function buildImageRemotePatterns(): NonNullable<NextConfig["images"]>["remotePatterns"] {
+  const patterns: NonNullable<NextConfig["images"]>["remotePatterns"] = [
+    { protocol: "https", hostname: "**.r2.dev" },
+    { protocol: "https", hostname: "**.r2.cloudflarestorage.com" },
+  ];
+
+  const customPublicUrls = [
+    process.env.R2_PUBLIC_URL?.trim(),
+    process.env.STORAGE_PUBLIC_URL?.trim(),
+  ].filter(Boolean) as string[];
+
+  for (const rawUrl of customPublicUrls) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.hostname && (parsed.protocol === "https:" || parsed.protocol === "http:")) {
+        patterns.push({
+          protocol: parsed.protocol.replace(":", "") as "https" | "http",
+          hostname: parsed.hostname,
+        });
+      }
+    } catch {
+      // Ignore malformed env URL
+    }
+  }
+
+  return patterns;
+}
+
 const CSP_DIRECTIVES = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://connect.facebook.net",
@@ -18,6 +46,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   images: {
     formats: ["image/avif", "image/webp"],
+    remotePatterns: buildImageRemotePatterns(),
   },
   experimental: {
     turbopackPluginRuntimeStrategy: "forceWorkerThreads",

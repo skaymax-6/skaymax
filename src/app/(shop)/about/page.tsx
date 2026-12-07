@@ -161,7 +161,7 @@ async function AboutDbContent() {
               key={`${item.num}-${item.title}`}
               className="group border-t-2 border-[var(--peach-line)] pt-5 transition-colors hover:border-[var(--orange)]"
             >
-              <span className="inline-block font-[family-name:var(--font-editorial)] text-3xl font-bold text-[var(--orange)] italic transition-transform duration-300 group-hover:translate-x-1">
+              <span className="inline-block font-[family-name:var(--font-head)] text-3xl font-bold text-[var(--orange)] transition-transform duration-300 group-hover:translate-x-1">
                 {item.num}
               </span>
               <h3 className="mt-2 font-[family-name:var(--font-head)] text-lg font-bold text-[var(--peach-ink)]">

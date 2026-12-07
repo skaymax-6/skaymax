@@ -2,6 +2,7 @@ import Redis from "ioredis";
 
 const globalForRedis = globalThis as unknown as {
   redisClient?: Redis;
+  lastErrorLogAt?: number;
 };
 
 export function getRedisKeyPrefix(): string {
@@ -35,9 +36,17 @@ export function getRedis(): Redis {
     const client = new Redis(url, {
       maxRetriesPerRequest: null,
       lazyConnect: true,
+      connectTimeout: 1500,
+      retryStrategy(times) {
+        return Math.min(times * 1000, 30_000);
+      },
     });
     client.on("error", (err) => {
-      console.error("[Redis] Client error:", err.message);
+      const now = Date.now();
+      if (!globalForRedis.lastErrorLogAt || now - globalForRedis.lastErrorLogAt > 30_000) {
+        globalForRedis.lastErrorLogAt = now;
+        console.warn("[Redis] Unavailable (continuing without cache):", err.message || err.name);
+      }
     });
     globalForRedis.redisClient = client;
   }

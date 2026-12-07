@@ -150,16 +150,16 @@ export function ColorShowcase({ products }: ColorShowcaseProps) {
             </AnimatePresence>
           </div>
 
-          {/* Live Animated 3D Tilt Studio Image Stage */}
-          <InteractiveTiltCard intensity={4.5}>
-            <div className="relative overflow-hidden border border-[var(--peach-line)] bg-[#efe8de]">
+          {/* Live Animated Studio Image Stage */}
+          <InteractiveTiltCard>
+            <div className="relative overflow-hidden rounded-xl border border-[var(--peach-line)] bg-[#efe8de]">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={active.id}
-                  initial={{ opacity: 0.35, clipPath: "inset(0% 0% 8% 0%)", scale: 1.03 }}
-                  animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
-                  exit={{ opacity: 0.35, scale: 0.98 }}
-                  transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                  initial={{ opacity: 0.45, scale: 0.985 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0.45, scale: 0.985 }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <Link href={`/products/${active.slug}`} className="skx-sheen group block">
                     <Image
@@ -167,7 +167,8 @@ export function ColorShowcase({ products }: ColorShowcaseProps) {
                       alt={active.nameBn}
                       width={900}
                       height={1080}
-                      className="aspect-[4/4.6] w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]"
+                      sizes="(max-width: 768px) 92vw, 440px"
+                      className="aspect-[4/4.6] w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   </Link>
                 </motion.div>

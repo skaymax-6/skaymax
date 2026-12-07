@@ -41,6 +41,26 @@ function checkMemoryRateLimit(key: string, limit: number, windowSeconds: number)
  * Fixed-window Redis rate limiter. Fails open if Redis is temporarily unavailable
  * so legitimate orders are never blocked by a cache outage.
  */
+async function runCheckRateLimitRedis(
+  route: string,
+  identifier: string,
+  limit: number,
+  windowSeconds: number
+): Promise<RateLimitResult> {
+  const redis = getRedis();
+  const key = REDIS_KEYS.rateLimit(route, identifier);
+  const count = await redis.incr(key);
+  if (count === 1) {
+    await redis.expire(key, windowSeconds);
+  }
+  const ttl = count > limit ? Math.max(1, await redis.ttl(key)) : windowSeconds;
+  return {
+    allowed: count <= limit,
+    remaining: Math.max(0, limit - count),
+    retryAfterSeconds: ttl,
+  };
+}
+
 export async function checkRateLimit(
   route: string,
   identifier: string,
@@ -48,18 +68,13 @@ export async function checkRateLimit(
   windowSeconds: number
 ): Promise<RateLimitResult> {
   try {
-    const redis = getRedis();
-    const key = REDIS_KEYS.rateLimit(route, identifier);
-    const count = await redis.incr(key);
-    if (count === 1) {
-      await redis.expire(key, windowSeconds);
-    }
-    const ttl = count > limit ? Math.max(1, await redis.ttl(key)) : windowSeconds;
-    return {
-      allowed: count <= limit,
-      remaining: Math.max(0, limit - count),
-      retryAfterSeconds: ttl,
-    };
+    const result = await Promise.race([
+      runCheckRateLimitRedis(route, identifier, limit, windowSeconds),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error("Redis rate limit timeout")), 450);
+      }),
+    ]);
+    return result;
   } catch (err) {
     console.warn("[RateLimit] Redis unavailable; allowing request:", (err as Error).message);
     return {

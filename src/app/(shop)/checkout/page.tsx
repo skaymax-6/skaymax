@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CheckoutClient } from "@/components/shop/CheckoutClient";
-import { getDeliveryFeeConfig } from "@/lib/config/business";
+import { getLiveDeliveryFeeConfig } from "@/features/cms/queries";
 
 export const metadata: Metadata = {
   title: "চেকআউট (COD)",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 async function CheckoutServerContent() {
   await connection();
-  const deliveryFees = getDeliveryFeeConfig();
+  const deliveryFees = await getLiveDeliveryFeeConfig();
   return <CheckoutClient deliveryFees={deliveryFees} />;
 }
 

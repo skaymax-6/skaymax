@@ -2,8 +2,12 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { invalidateProductCache } from "@/features/catalog/queries";
+import {
+  getLiveDeliveryFeeConfig,
+  getStorefrontCms,
+  updateStorefrontCms,
+} from "@/features/cms/queries";
 import { authErrorResponse, requireStaffOrAdmin } from "@/features/auth/server";
-import { getDeliveryFeeConfig, STORE_INFO } from "@/lib/config/business";
 import { db, products, stockAlerts, users } from "@/server/db";
 import { getRedis, REDIS_KEYS } from "@/server/redis";
 import {
@@ -11,10 +15,21 @@ import {
   verifySameOriginRequest,
 } from "@/server/services/admin-auth";
 import { isSteadfastConfigured } from "@/server/services/steadfast";
+import { getR2ConfigStatus, syncLocalProductImagesToR2 } from "@/server/storage/r2";
 
 const settingsActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("clear_cache"),
+  }),
+  z.object({
+    action: z.literal("sync_images_to_r2"),
+  }),
+  z.object({
+    action: z.literal("update_delivery_fees"),
+    deliveryFeeDhaka: z.coerce.number().int().min(0).max(5000),
+    deliveryFeeOutside: z.coerce.number().int().min(0).max(5000),
+    deliveryEtaDhakaBn: z.string().trim().min(1).max(60).optional(),
+    deliveryEtaOutsideBn: z.string().trim().min(1).max(60).optional(),
   }),
   z.object({
     action: z.literal("update_team_role"),
@@ -61,23 +76,30 @@ export async function GET() {
       redisHealthy = false;
     }
 
-    const deliveryFees = getDeliveryFeeConfig();
+    const [deliveryFees, cms] = await Promise.all([
+      getLiveDeliveryFeeConfig(),
+      getStorefrontCms(),
+    ]);
 
     const res = NextResponse.json({
       actorRole: actor.role,
       actorId: actor.id,
       store: {
-        brandName: STORE_INFO.brandName,
-        phoneDisplay: STORE_INFO.phoneDisplay,
-        addressBn: STORE_INFO.addressBn,
-        sizeExchangeDays: STORE_INFO.sizeExchangeDays,
-        deliveryEtaDhakaBn: STORE_INFO.deliveryEtaDhakaBn,
-        deliveryEtaOutsideBn: STORE_INFO.deliveryEtaOutsideBn,
+        brandName: cms.brandName,
+        phoneDisplay: cms.phoneDisplay,
+        addressBn: cms.addressBn,
+        sizeExchangeDays: cms.sizeExchangeDays,
+        deliveryEtaDhakaBn: cms.deliveryEtaDhakaBn,
+        deliveryEtaOutsideBn: cms.deliveryEtaOutsideBn,
         otpEnabled: process.env.ENABLE_PHONE_OTP === "true",
         masterKeyConfigured: (process.env.ADMIN_MASTER_KEY?.trim().length ?? 0) >= 12,
         steadfastConfigured: isSteadfastConfigured(),
       },
-      deliveryFees,
+      deliveryFees: {
+        dhaka: deliveryFees.dhaka,
+        outside: deliveryFees.outside,
+        isConfigured: deliveryFees.isConfigured,
+      },
       system: {
         dbConnected: true,
         redisHealthy,
@@ -85,6 +107,7 @@ export async function GET() {
         totalProductsCount: prodRows.length,
         waitingStockAlertsCount: waitingAlerts.length,
       },
+      storage: getR2ConfigStatus(),
       team: teamRows.map((u) => ({
         ...u,
         createdAt: u.createdAt.toISOString(),
@@ -141,7 +164,53 @@ export async function POST(request: NextRequest) {
       return applyNoStoreSecurityHeaders(
         NextResponse.json({
           ok: true,
-          message: "স্টোরফ্রন্ট ক্যাটালগ ও পণ্য ক্যাশ সফলভাবে পরিষ্কার করা হয়েছে।",
+          message: "Storefront catalog and product cache flushed successfully.",
+        })
+      );
+    }
+
+    if (parsed.data.action === "sync_images_to_r2") {
+      const status = getR2ConfigStatus();
+      if (!status.configured) {
+        return applyNoStoreSecurityHeaders(
+          NextResponse.json(
+            { error: `Cloudflare R2 is not configured (${status.missingKeys.join(", ")}).` },
+            { status: 400 }
+          )
+        );
+      }
+      const syncResult = await syncLocalProductImagesToR2();
+      await invalidateProductCache();
+      return applyNoStoreSecurityHeaders(
+        NextResponse.json({
+          ok: true,
+          syncResult,
+          message: `Synced ${syncResult.uploadedCount} product image(s) to Cloudflare R2 (${status.bucket}).`,
+        })
+      );
+    }
+
+    if (parsed.data.action === "update_delivery_fees") {
+      const currentCms = await getStorefrontCms();
+      const updatedCms = await updateStorefrontCms({
+        ...currentCms,
+        deliveryFeeDhaka: parsed.data.deliveryFeeDhaka,
+        deliveryFeeOutside: parsed.data.deliveryFeeOutside,
+        deliveryEtaDhakaBn:
+          parsed.data.deliveryEtaDhakaBn ?? currentCms.deliveryEtaDhakaBn,
+        deliveryEtaOutsideBn:
+          parsed.data.deliveryEtaOutsideBn ?? currentCms.deliveryEtaOutsideBn,
+      });
+
+      return applyNoStoreSecurityHeaders(
+        NextResponse.json({
+          ok: true,
+          deliveryFees: {
+            dhaka: updatedCms.deliveryFeeDhaka,
+            outside: updatedCms.deliveryFeeOutside,
+            isConfigured: true,
+          },
+          message: `Delivery charges updated: Dhaka ৳${updatedCms.deliveryFeeDhaka}, Outside Dhaka ৳${updatedCms.deliveryFeeOutside}.`,
         })
       );
     }

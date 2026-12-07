@@ -27,7 +27,7 @@ export const orderItemInputSchema = z.object({
 export const createOrderSchema = z.object({
   customerName: z.string().trim().min(2, "আপনার নাম লিখুন।").max(120),
   phone: bdPhoneSchema,
-  address: z.string().trim().min(8, "পূর্ণ ঠিকানা লিখুন।").max(500),
+  address: z.string().trim().min(5, "পূর্ণ ঠিকানা লিখুন (বাসা/রোড/এলাকা)।").max(500),
   district: z.string().trim().min(2, "জেলার নাম লিখুন।").max(80),
   idempotencyKey: z.string().uuid(),
   orderChannel: z.enum(["web", "whatsapp"]).optional(),

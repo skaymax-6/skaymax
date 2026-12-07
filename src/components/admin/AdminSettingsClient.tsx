@@ -1,15 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
+  CloudUpload,
   Database,
   RefreshCw,
   Shield,
   Store,
+  Truck,
   Users,
 } from "lucide-react";
-import { formatBdtBn, toBnDigits } from "@/lib/money";
+import { formatBdtEn } from "@/lib/money";
 import { AdminTwoFactorPanel } from "./AdminTwoFactorPanel";
 
 interface TeamMember {
@@ -48,6 +51,13 @@ interface SettingsPayload {
     totalProductsCount: number;
     waitingStockAlertsCount: number;
   };
+  storage: {
+    configured: boolean;
+    bucket: string | null;
+    publicUrl: string | null;
+    endpointHost: string | null;
+    missingKeys: string[];
+  };
   team: TeamMember[];
 }
 
@@ -71,12 +81,12 @@ export function AdminSettingsClient({
       const res = await fetch("/api/admin/settings");
       const json = (await res.json()) as SettingsPayload & { error?: string };
       if (!res.ok) {
-        setErr(json.error ?? "সেটিংস লোড করা যায়নি।");
+        setErr(json.error ?? "Failed to load settings.");
         return;
       }
       setData(json);
     } catch {
-      setErr("নেটওয়ার্ক সমস্যা।");
+      setErr("Network error while loading settings.");
     } finally {
       setLoading(false);
     }
@@ -89,13 +99,13 @@ export function AdminSettingsClient({
         const json = (await res.json()) as SettingsPayload & { error?: string };
         if (!active) return;
         if (!res.ok) {
-          setErr(json.error ?? "সেটিংস লোড করা যায়নি।");
+          setErr(json.error ?? "Failed to load settings.");
           return;
         }
         setData(json);
       })
       .catch(() => {
-        if (active) setErr("নেটওয়ার্ক সমস্যা।");
+        if (active) setErr("Network error while loading settings.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -117,12 +127,35 @@ export function AdminSettingsClient({
       });
       const json = (await res.json()) as { message?: string; error?: string };
       if (!res.ok) {
-        setErr(json.error ?? "ক্যাশ পরিষ্কার করা যায়নি।");
+        setErr(json.error ?? "Failed to clear cache.");
         return;
       }
-      setMsg(json.message ?? "ক্যাশ পরিষ্কার হয়েছে।");
+      setMsg(json.message ?? "Storefront cache flushed.");
     } catch {
-      setErr("নেটওয়ার্ক সমস্যা।");
+      setErr("Network error while clearing cache.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleSyncR2() {
+    setBusyAction("sync_r2");
+    setMsg(null);
+    setErr(null);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync_images_to_r2" }),
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        setErr(json.error ?? "Failed to sync local images to Cloudflare R2.");
+        return;
+      }
+      setMsg(json.message ?? "Product images migrated to Cloudflare R2.");
+    } catch {
+      setErr("Network error while syncing images to R2.");
     } finally {
       setBusyAction(null);
     }
@@ -140,13 +173,13 @@ export function AdminSettingsClient({
       });
       const json = (await res.json()) as { message?: string; error?: string };
       if (!res.ok) {
-        setErr(json.error ?? "রোল আপডেট করা যায়নি।");
+        setErr(json.error ?? "Failed to update team role.");
         return;
       }
-      setMsg(json.message ?? "রোল আপডেট হয়েছে।");
+      setMsg(json.message ?? "Team role updated.");
       await loadSettings();
     } catch {
-      setErr("নেটওয়ার্ক সমস্যা।");
+      setErr("Network error while updating role.");
     } finally {
       setBusyAction(null);
     }
@@ -155,11 +188,14 @@ export function AdminSettingsClient({
   return (
     <div className="space-y-6">
       <div>
+        <p className="font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.2em] text-[#9c4c00] uppercase">
+          Configuration &amp; Access
+        </p>
         <h1 className="font-[family-name:var(--font-head)] text-2xl font-bold">
-          সাইট কনফিগারেশন, ক্যাশ ও নিরাপত্তা
+          Site Settings, Cache &amp; Security
         </h1>
         <p className="text-sm text-[#5b534e]">
-          ওয়েবসাইটের ডেলিভারি সেটিংস, Redis ক্যাশ কন্ট্রোল, টিম রোল এবং অ্যাডমিন 2FA ম্যানেজমেন্ট।
+          Manage delivery configuration, Redis cache flushing, system health, RBAC team roles, and admin 2FA.
         </p>
       </div>
 
@@ -182,44 +218,53 @@ export function AdminSettingsClient({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Store Configuration Card */}
           <section className="rounded-2xl border border-[#dcd4ca] bg-white p-6">
-            <div className="mb-4 flex items-center gap-2.5 border-b border-[#ece6de] pb-3">
-              <Store className="h-5 w-5 text-[var(--orange)]" />
-              <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">
-                স্টোর ও ডেলিভারি সেটিংস
-              </h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#ece6de] pb-3">
+              <div className="flex items-center gap-2.5">
+                <Store className="h-5 w-5 text-[var(--orange)]" />
+                <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">
+                  Store &amp; Delivery Settings
+                </h2>
+              </div>
+              <Link
+                href="/admin/delivery"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#fff4e8] px-3 py-1.5 text-xs font-bold text-[#9c4c00] hover:bg-[#ffe8cf]"
+              >
+                <Truck className="h-3.5 w-3.5" />
+                Manage Delivery Charges →
+              </Link>
             </div>
             <dl className="divide-y divide-[#ece6de] text-sm">
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5b534e]">ব্র্যান্ড নাম</dt>
+                <dt className="text-[#5b534e]">Brand Name</dt>
                 <dd className="font-bold">{data.store.brandName}</dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5b534e]">হটলাইন ও WhatsApp</dt>
+                <dt className="text-[#5b534e]">Hotline &amp; WhatsApp</dt>
                 <dd className="font-bold">{data.store.phoneDisplay}</dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5b534e]">ঠিকানা</dt>
+                <dt className="text-[#5b534e]">Atelier Address</dt>
                 <dd className="text-right font-medium">{data.store.addressBn}</dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5b534e]">ঢাকার ডেলিভারি ফি</dt>
+                <dt className="text-[#5b534e]">Inside Dhaka Fee</dt>
                 <dd className="font-bold">
                   {data.deliveryFees.dhaka !== null
-                    ? formatBdtBn(data.deliveryFees.dhaka)
-                    : "কনফিগার প্রয়োজন (.env)"}
+                    ? formatBdtEn(data.deliveryFees.dhaka)
+                    : "Not set (.env)"}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5b534e]">ঢাকার বাইরে ডেলিভারি ফি</dt>
+                <dt className="text-[#5b534e]">Outside Dhaka Fee</dt>
                 <dd className="font-bold">
                   {data.deliveryFees.outside !== null
-                    ? formatBdtBn(data.deliveryFees.outside)
-                    : "কনফিগার প্রয়োজন (.env)"}
+                    ? formatBdtEn(data.deliveryFees.outside)
+                    : "Not set (.env)"}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5b534e]">সাইজ পরিবর্তন সময়সীমা</dt>
-                <dd className="font-bold">{toBnDigits(data.store.sizeExchangeDays)} দিন</dd>
+                <dt className="text-[#5b534e]">Size Exchange Window</dt>
+                <dd className="font-bold">{data.store.sizeExchangeDays} days</dd>
               </div>
             </dl>
           </section>
@@ -229,7 +274,7 @@ export function AdminSettingsClient({
             <div className="mb-4 flex items-center gap-2.5 border-b border-[#ece6de] pb-3">
               <Database className="h-5 w-5 text-[var(--orange)]" />
               <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">
-                সিস্টেম স্ট্যাটাস ও ক্যাশ কন্ট্রোল
+                System Health &amp; Cache Control
               </h2>
             </div>
 
@@ -238,7 +283,7 @@ export function AdminSettingsClient({
                 <p className="text-[#5b534e]">PostgreSQL 18</p>
                 <p className="mt-1 inline-flex items-center gap-1.5 font-bold text-[#15803d]">
                   <CheckCircle2 className="h-4 w-4" />
-                  সংযুক্ত
+                  Connected
                 </p>
               </div>
               <div className="rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3.5">
@@ -249,13 +294,17 @@ export function AdminSettingsClient({
                   }`}
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  {data.system.redisHealthy ? "সচল" : "বন্ধ"}
+                  {data.system.redisHealthy ? "Healthy" : "Offline"}
                 </p>
               </div>
               <div className="rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3.5">
-                <p className="text-[#5b534e]">মাস্টার কী রেজিস্টার</p>
-                <p className="mt-1 font-bold text-[#141414]">
-                  {data.store.masterKeyConfigured ? "সুরক্ষিত (সক্রিয়)" : "সেট করা নেই"}
+                <p className="text-[#5b534e]">Cloudflare R2 CDN</p>
+                <p
+                  className={`mt-1 font-bold ${
+                    data.storage?.configured ? "text-[#15803d]" : "text-[#9c4c00]"
+                  }`}
+                >
+                  {data.storage?.configured ? "Connected (Live R2)" : "Local Disk Mode"}
                 </p>
               </div>
               <div className="rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3.5">
@@ -265,20 +314,25 @@ export function AdminSettingsClient({
                     data.store.steadfastConfigured ? "text-[#15803d]" : "text-[#9c4c00]"
                   }`}
                 >
-                  {data.store.steadfastConfigured ? "সংযুক্ত (সক্রিয়)" : ".env কী প্রয়োজন"}
+                  {data.store.steadfastConfigured ? "Connected (Live)" : "Missing .env Keys"}
                 </p>
               </div>
               <div className="rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3.5">
-                <p className="text-[#5b534e]">অ্যাক্টিভ পণ্য / অ্যালার্ট</p>
+                <p className="text-[#5b534e]">Admin Master Key</p>
                 <p className="mt-1 font-bold text-[#141414]">
-                  {toBnDigits(data.system.activeProductsCount)}টি /{" "}
-                  {toBnDigits(data.system.waitingStockAlertsCount)}টি
+                  {data.store.masterKeyConfigured ? "Configured (Active)" : "Not Set"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3.5">
+                <p className="text-[#5b534e]">Active Products / Alerts</p>
+                <p className="mt-1 font-bold text-[#141414]">
+                  {data.system.activeProductsCount} active / {data.system.waitingStockAlertsCount} waiting
                 </p>
               </div>
             </div>
 
             {isAdmin && (
-              <div className="mt-5 border-t border-[#ece6de] pt-4">
+              <div className="mt-5 flex flex-wrap gap-3 border-t border-[#ece6de] pt-4">
                 <button
                   type="button"
                   disabled={busyAction === "clear_cache"}
@@ -291,8 +345,85 @@ export function AdminSettingsClient({
                     }`}
                   />
                   {busyAction === "clear_cache"
-                    ? "ক্যাশ পরিষ্কার হচ্ছে..."
-                    : "স্টোরফ্রন্ট Redis ক্যাশ রিফ্রেশ করুন"}
+                    ? "Clearing Cache..."
+                    : "Flush Storefront Redis Cache"}
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* Cloudflare R2 Object Storage & Image CDN */}
+          <section className="rounded-2xl border border-[#dcd4ca] bg-white p-6 lg:col-span-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#ece6de] pb-3">
+              <div className="flex items-center gap-2.5">
+                <CloudUpload className="h-5 w-5 text-[var(--orange)]" />
+                <div>
+                  <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">
+                    Cloudflare R2 Image Storage &amp; CDN
+                  </h2>
+                  <p className="text-xs text-[#5b534e]">
+                    New product uploads automatically convert to WebP and upload to R2 when credentials are set in `.env`.
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  data.storage?.configured
+                    ? "bg-[#e9f9ef] text-[#14532d]"
+                    : "bg-[#fff7ed] text-[#9c4c00]"
+                }`}
+              >
+                {data.storage?.configured ? "R2 Active" : "Local Fallback (/images/uploads)"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
+              <div className="rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3.5">
+                <p className="font-semibold text-[#5b534e]">R2 Bucket</p>
+                <p className="mt-1 truncate font-mono font-bold text-[#141414]">
+                  {data.storage?.bucket ?? "Not configured"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3.5">
+                <p className="font-semibold text-[#5b534e]">Public CDN Domain</p>
+                <p className="mt-1 truncate font-mono font-bold text-[#141414]">
+                  {data.storage?.publicUrl ?? "Set R2_PUBLIC_URL"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3.5">
+                <p className="font-semibold text-[#5b534e]">S3 Endpoint Host</p>
+                <p className="mt-1 truncate font-mono font-bold text-[#141414]">
+                  {data.storage?.endpointHost ?? "Set R2_ACCOUNT_ID"}
+                </p>
+              </div>
+            </div>
+
+            {!data.storage?.configured && data.storage?.missingKeys.length > 0 && (
+              <div className="mt-4 rounded-xl border border-[#f28a1e]/40 bg-[#fffaf4] p-4 text-xs text-[#5b534e]">
+                <p className="font-bold text-[#9c4c00]">
+                  Missing `.env` keys to enable Cloudflare R2 CDN:
+                </p>
+                <p className="mt-1 font-mono text-[11px] text-[#141414]">
+                  {data.storage.missingKeys.join(" · ")}
+                </p>
+              </div>
+            )}
+
+            {isAdmin && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[#5b534e]">
+                  Want to move existing `/images/products/...` photos to Cloudflare R2? Run `npm run storage:sync-r2` or click sync once R2 is configured.
+                </p>
+                <button
+                  type="button"
+                  disabled={!data.storage?.configured || busyAction === "sync_r2"}
+                  onClick={handleSyncR2}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#dcd4ca] bg-[#161412] px-4 py-2 font-[family-name:var(--font-head)] text-xs font-bold text-white transition-colors hover:border-[var(--orange)] hover:bg-[#9c4c00] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <CloudUpload className="h-4 w-4 text-[var(--orange)]" />
+                  {busyAction === "sync_r2"
+                    ? "Migrating to R2..."
+                    : "Migrate Local Images to R2"}
                 </button>
               </div>
             )}
@@ -304,12 +435,12 @@ export function AdminSettingsClient({
               <div className="flex items-center gap-2.5">
                 <Users className="h-5 w-5 text-[var(--orange)]" />
                 <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">
-                  অ্যাডমিন ও স্টাফ টিম ({toBnDigits(data.team.length)} জন)
+                  Admin &amp; Staff Team ({data.team.length} members)
                 </h2>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-[#faf7f3] px-3 py-1 text-[11px] font-semibold text-[#5b534e]">
                 <Shield className="h-3.5 w-3.5 text-[var(--orange)]" />
-                নতুন অ্যাডমিন যোগ করতে /admin পোর্টে মাস্টার কী ব্যবহার করুন
+                Use the Admin Master Key at /admin to onboard a new admin
               </span>
             </div>
 
@@ -317,11 +448,11 @@ export function AdminSettingsClient({
               <table className="w-full min-w-[620px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#ece6de] text-xs font-bold text-[#5b534e] uppercase">
-                    <th className="py-2.5 pr-4">নাম ও ইমেইল</th>
-                    <th className="py-2.5 pr-4">মোবাইল</th>
-                    <th className="py-2.5 pr-4">রোল</th>
+                    <th className="py-2.5 pr-4">Name &amp; Email</th>
+                    <th className="py-2.5 pr-4">Phone</th>
+                    <th className="py-2.5 pr-4">Role</th>
                     <th className="py-2.5 pr-4">2FA</th>
-                    {isAdmin && <th className="py-2.5 text-right">রোল নিয়ন্ত্রণ</th>}
+                    {isAdmin && <th className="py-2.5 text-right">Role Controls</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#ece6de]/70">
@@ -331,10 +462,10 @@ export function AdminSettingsClient({
                       <tr key={member.id}>
                         <td className="py-3 pr-4">
                           <p className="font-bold text-[#141414]">
-                            {member.name ?? "নাম নেই"}{" "}
+                            {member.name ?? "Unnamed User"}{" "}
                             {isSelf && (
                               <span className="ml-1 rounded bg-[#faf7f3] px-1.5 py-0.5 text-[10px] font-bold text-[#9c4c00]">
-                                আপনি
+                                You
                               </span>
                             )}
                           </p>
@@ -354,9 +485,9 @@ export function AdminSettingsClient({
                         </td>
                         <td className="py-3 pr-4 text-xs">
                           {member.twoFactorEnabled ? (
-                            <span className="font-bold text-[#15803d]">সক্রিয়</span>
+                            <span className="font-bold text-[#15803d]">Enabled</span>
                           ) : (
-                            <span className="text-[#9c4c00]">বন্ধ</span>
+                            <span className="text-[#9c4c00]">Disabled</span>
                           )}
                         </td>
                         {isAdmin && (
@@ -372,7 +503,7 @@ export function AdminSettingsClient({
                                     onClick={() => handleRoleChange(member.id, "admin")}
                                     className="cursor-pointer rounded border border-[#dcd4ca] px-2.5 py-1 text-xs font-bold hover:border-[var(--orange)]"
                                   >
-                                    Admin করুন
+                                    Make Admin
                                   </button>
                                 )}
                                 {member.role !== "staff" && (
@@ -382,7 +513,7 @@ export function AdminSettingsClient({
                                     onClick={() => handleRoleChange(member.id, "staff")}
                                     className="cursor-pointer rounded border border-[#dcd4ca] px-2.5 py-1 text-xs font-bold hover:border-[var(--orange)]"
                                   >
-                                    Staff করুন
+                                    Make Staff
                                   </button>
                                 )}
                                 <button
@@ -391,7 +522,7 @@ export function AdminSettingsClient({
                                   onClick={() => handleRoleChange(member.id, "customer")}
                                   className="cursor-pointer rounded border border-[#c4201c]/30 px-2.5 py-1 text-xs font-bold text-[#c4201c] hover:bg-[#fdecec]"
                                 >
-                                  অ্যাক্সেস সরান
+                                  Revoke
                                 </button>
                               </div>
                             )}

@@ -13,6 +13,7 @@ import { ProductCard } from "@/components/shop/ProductCard";
 import { getAllActiveProducts } from "@/features/catalog/queries";
 import { getStorefrontCms } from "@/features/cms/queries";
 import type { CatalogProductDto } from "@/features/catalog/types";
+import { formatDbUnavailableMessage } from "@/lib/utils";
 
 function HomeCatalogSkeleton() {
   return (
@@ -29,17 +30,17 @@ function HomeCatalogSkeleton() {
 
 async function HomeCatalogContent() {
   await connection();
-  let items: CatalogProductDto[] = [];
-  let dbError = false;
-  const cms = await getStorefrontCms();
 
-  try {
-    const res = await getAllActiveProducts({ limit: 50 });
-    items = res.items;
-  } catch (err) {
-    console.error("[HomePage] Failed to load catalog from PostgreSQL:", err);
-    dbError = true;
-  }
+  const [cms, catalogRes] = await Promise.all([
+    getStorefrontCms(),
+    getAllActiveProducts({ limit: 50 })
+      .then((res) => ({ items: res.items, dbError: false }))
+      .catch((err) => {
+        console.warn("[HomePage] Database unavailable:", formatDbUnavailableMessage(err));
+        return { items: [] as CatalogProductDto[], dbError: true };
+      }),
+  ]);
+  const { items, dbError } = catalogRes;
 
   if (dbError) {
     return (
@@ -61,9 +62,15 @@ async function HomeCatalogContent() {
 
   const panjabis = items.filter((p) => p.categorySlug === "panjabi");
   const thobes = items.filter((p) => p.categorySlug === "emirati-thobe");
+  const heroPanjabis = panjabis.filter((p) => p.showInHero);
   const heroFlagged = items.filter((p) => p.showInHero);
-  const bannerSlides =
-    heroFlagged.length > 0 ? heroFlagged : panjabis.filter((p) => p.referenceKey !== "n4");
+  const bannerSlides = (
+    heroPanjabis.length >= 3
+      ? heroPanjabis
+      : heroFlagged.length > 0
+        ? heroFlagged
+        : panjabis.filter((p) => p.referenceKey !== "n4")
+  ).slice(0, 5);
   const newArrivalFlagged = items.filter((p) => p.isNewArrival);
   const hangerProducts = newArrivalFlagged.length > 0 ? newArrivalFlagged : panjabis;
   const featuredPanjabi =
@@ -79,9 +86,9 @@ async function HomeCatalogContent() {
     <>
       <HeroBannerSlider slides={bannerSlides.length > 0 ? bannerSlides : panjabis} cms={cms} />
 
-      <BrandMarquee items={cms.marqueeItems} />
-
       <HangerRailSection products={hangerProducts} cms={cms} />
+
+      <BrandMarquee items={cms.marqueeItems} />
 
       <LookbookHighlight
         featuredPanjabi={featuredPanjabi}
@@ -90,66 +97,67 @@ async function HomeCatalogContent() {
 
       <ColorShowcase products={items} />
 
-      {/* Signature Panjabi Grid */}
-      <section id="products" className="mx-auto mt-20 max-w-[1280px] px-4 sm:px-6 lg:px-8">
-        <AnimatedReveal className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--peach-line)] pb-4">
-          <div>
-            <p className="font-[family-name:var(--font-head)] text-[12px] font-bold tracking-[0.18em] text-[#b85a00] uppercase">
-              Signature Panjabi
-            </p>
-            <h2 className="mt-1 font-[family-name:var(--font-head)] text-[clamp(24px,3.2vw,34px)] font-bold text-[var(--peach-ink)]">
-              সব পাঞ্জাবি কালেকশন
-            </h2>
+      {/* Signature Panjabi Grid (Full Portrait Cards matching reference) */}
+      <section id="products" className="mx-auto mt-16 max-w-[1380px] px-4 sm:mt-20 sm:px-6 md:px-10 lg:px-12">
+        <AnimatedReveal className="mb-9 text-center">
+          <p className="font-[family-name:var(--font-head)] text-[12px] font-bold tracking-[0.18em] text-[#c25e00] uppercase">
+            Signature Panjabi
+          </p>
+          <h2 className="mt-1 font-[family-name:var(--font-head)] text-[clamp(26px,3.6vw,40px)] font-bold text-[var(--peach-ink)]">
+            সব পাঞ্জাবি
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-[56ch] text-base text-[var(--peach-muted)]">
+            পছন্দের পাঞ্জাবিতে ট্যাপ করলে বিস্তারিত সাইজ ও অর্ডার ফর্ম দেখতে পারবেন।
+          </p>
+          <div className="mt-4 flex justify-center">
+            <Link
+              href="/products?category=panjabi"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--peach-line)] bg-[var(--peach-surface)] px-5 py-2 font-[family-name:var(--font-head)] text-xs font-bold text-[var(--peach-ink)] transition-colors hover:border-[var(--orange)] hover:text-[var(--orange)]"
+            >
+              রং ও সাইজ ফিল্টার করুন <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
-          <Link
-            href="/products?category=panjabi"
-            className="inline-flex items-center gap-1.5 font-[family-name:var(--font-head)] text-sm font-bold text-[var(--peach-ink)] transition-colors hover:text-[var(--orange)]"
-          >
-            ফিল্টার ও সার্চ করুন <ArrowRight className="h-4 w-4" />
-          </Link>
         </AnimatedReveal>
 
-        <AnimatedStaggerGrid className="grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4">
+        <AnimatedStaggerGrid className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {panjabis.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </AnimatedStaggerGrid>
       </section>
 
-      {/* Deep Obsidian Emirati Thobe Showcase */}
+      {/* Emirati Thobe Showcase (Warm Ivory-Peach Palette matching Screenshot #2) */}
       <section
         id="thobe"
-        className="mt-24 bg-[#161412] py-16 text-[#f5f2ed] md:py-22"
+        className="mx-auto mt-20 max-w-[1380px] border-t border-[var(--peach-line)] px-4 pt-14 sm:mt-24 sm:px-6 sm:pt-16 md:px-10 lg:px-12"
       >
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-          <AnimatedReveal className="mb-10 flex flex-col justify-between gap-5 border-b border-white/15 pb-7 md:flex-row md:items-end">
-            <div className="max-w-[600px]">
-              <p className="font-[family-name:var(--font-head)] text-[12px] font-bold tracking-[0.22em] text-[var(--orange)] uppercase">
-                Arabian Tailoring
-              </p>
-              <h2 className="mt-1.5 font-[family-name:var(--font-head)] text-[clamp(26px,3.6vw,40px)] leading-[1.18] font-bold text-white">
-                Emirati Thobe{" "}
-                <span className="font-normal text-[#ffd8b0]">· ইমিরাতি থোব</span>
-              </h2>
-              <p className="mt-2.5 text-base leading-relaxed text-[#b8b0a7]">
-                আরব আভিজাত্যের ছোঁয়ায় প্রিমিয়াম ইমিরাতি থোব — ঈদ, জুম্মা ও বিশেষ
-                আয়োজনের জন্য আরামদায়ক ফিটিং ও ক্লাসি ফিনিশ।
-              </p>
-            </div>
-            <Link
-              href="/products?category=emirati-thobe"
-              className="inline-flex w-fit items-center gap-2 border border-white/25 px-5 py-2.5 font-[family-name:var(--font-head)] text-xs font-bold tracking-wider text-white uppercase transition-colors hover:border-[var(--orange)] hover:text-[var(--orange)]"
-            >
-              সব থোব দেখুন <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </AnimatedReveal>
+        <AnimatedReveal className="mx-auto mb-10 max-w-[760px] text-center">
+          <h2 className="flex flex-col items-center gap-1 font-[family-name:var(--font-head)]">
+            <span className="text-[clamp(26px,3.8vw,42px)] leading-[1.12] font-bold tracking-[0.02em] text-[var(--peach-ink)] uppercase">
+              Emirati Thobe
+            </span>
+            <span className="text-[clamp(18px,2.2vw,24px)] font-bold text-[#c96a14]">
+              ইমিরাতি থোব
+            </span>
+          </h2>
+          <p className="mt-3 text-base leading-[1.8] text-[var(--peach-muted)] md:text-lg">
+            আরব আভিজাত্যের ছোঁয়ায়{" "}
+            <strong className="text-[var(--peach-ink)]">প্রিমিয়াম Emirati Thobe</strong>{" "}
+            এখন SkayMax-এ। আরামদায়ক ফিটিং, ক্লাসি লুক। ঈদ, জুম্মা আর বিশেষ অনুষ্ঠানের জন্য সেরা পছন্দ।
+          </p>
+          <Link
+            href="/products?category=emirati-thobe"
+            className="mt-5 inline-block rounded-full border-2 border-[var(--peach-ink)] px-6 py-2 font-[family-name:var(--font-head)] text-sm font-bold text-[var(--peach-ink)] transition-colors hover:border-[var(--orange)] hover:bg-[#1c1714] hover:text-white"
+          >
+            Now Available · আরও ডিজাইন আসছে
+          </Link>
+        </AnimatedReveal>
 
-          <AnimatedStaggerGrid className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-5">
-            {thobes.map((product) => (
-              <ProductCard key={product.id} product={product} tone="dark" />
-            ))}
-          </AnimatedStaggerGrid>
-        </div>
+        <AnimatedStaggerGrid className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {thobes.map((product) => (
+            <ProductCard key={product.id} product={product} tone="light" />
+          ))}
+        </AnimatedStaggerGrid>
       </section>
 
       <HomeEditorialSections cms={cms} />

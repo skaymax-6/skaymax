@@ -94,7 +94,7 @@ export function HomeEditorialSections({ cms }: HomeEditorialSectionsProps) {
                 transition={{ duration: 0.44, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
                 className="group grid grid-cols-[56px_1fr] gap-3 py-4 transition-colors hover:bg-[var(--peach-surface)]/70"
               >
-                <dt className="font-[family-name:var(--font-editorial)] text-lg font-bold text-[#9e4c00] italic transition-transform duration-200 group-hover:translate-x-1">
+                <dt className="font-[family-name:var(--font-head)] text-base font-bold text-[#b85a00] transition-transform duration-200 group-hover:translate-x-1">
                   {pt.num}
                 </dt>
                 <dd>
@@ -127,7 +127,7 @@ export function HomeEditorialSections({ cms }: HomeEditorialSectionsProps) {
               ১ মিনিটে সহজ অর্ডার প্রক্রিয়া
             </h2>
           </div>
-          <p className="mt-2 font-[family-name:var(--font-editorial)] text-sm text-[var(--peach-muted)] italic md:mt-0 md:text-base">
+          <p className="mt-2 text-sm text-[var(--peach-muted)] md:mt-0 md:text-base">
             কোনো অ্যাকাউন্ট বা পাসওয়ার্ডের ঝামেলা নেই
           </p>
         </div>
@@ -140,9 +140,9 @@ export function HomeEditorialSections({ cms }: HomeEditorialSectionsProps) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.45, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="group border-t-2 border-[var(--peach-line)] pt-5 transition-colors hover:border-[var(--orange)]"
+              className="group rounded-xl border border-[#eadfd2] bg-[var(--peach-surface)] p-5 shadow-[0_10px_24px_-16px_rgba(120,80,40,0.3)] transition-all hover:border-[var(--orange)]"
             >
-              <span className="inline-block font-[family-name:var(--font-editorial)] text-3xl font-bold text-[var(--orange)] italic transition-transform duration-300 group-hover:translate-x-1">
+              <span className="inline-block font-[family-name:var(--font-head)] text-2xl font-bold text-[var(--orange)] transition-transform duration-300 group-hover:translate-x-1">
                 {step.num}
               </span>
               <h3 className="mt-2 font-[family-name:var(--font-head)] text-lg font-bold text-[var(--peach-ink)]">
@@ -215,36 +215,34 @@ export function HomeEditorialSections({ cms }: HomeEditorialSectionsProps) {
         </div>
       </motion.section>
 
-      {/* Signature Obsidian Contact Band */}
+      {/* Soft Peach Contact Band matching reference HTML */}
       <div className="mx-auto mt-20 max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <motion.section
           id="contact"
           {...REVEAL_PROPS}
-          className="relative overflow-hidden border-l-[6px] border-[var(--orange)] bg-[#171311] text-white shadow-[0_28px_52px_-24px_rgba(0,0,0,0.6)]"
+          className="relative overflow-hidden rounded-3xl border border-[#f3e2d2] bg-[radial-gradient(520px_300px_at_94%_0%,rgba(255,255,255,0.75),transparent_62%),#faf0e6] text-[#1c1714] shadow-[0_22px_44px_-32px_rgba(160,90,40,0.3)] [html[data-theme='dark']_&]:border-[#34302b] [html[data-theme='dark']_&]:bg-[#1c1917] [html[data-theme='dark']_&]:text-white"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-20 -right-12 h-64 w-64 rounded-full bg-[var(--orange)]/10 blur-3xl"
-          />
           <Image
-            src="/images/logo/skaymax-dark.webp"
+            src="/images/logo/skaymax-light.webp"
             alt=""
             aria-hidden="true"
             width={300}
             height={90}
-            className="pointer-events-none absolute -right-4 -bottom-6 h-[150px] w-auto opacity-[0.06]"
+            className="pointer-events-none absolute -right-4 -bottom-6 h-[150px] w-auto opacity-[0.07] [html[data-theme='dark']_&]:hidden"
           />
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-6 px-6 py-10 md:px-14">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-6 px-6 py-9 md:px-14">
             <div className="max-w-[540px]">
-              <p className="mb-1 font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.22em] text-[var(--orange)] uppercase">
+              <p className="mb-1 font-[family-name:var(--font-head)] text-xs font-bold tracking-[0.18em] text-[#b85a00] uppercase">
                 {cms.contactBandKicker}
               </p>
-              <h2 className="font-[family-name:var(--font-head)] text-[clamp(22px,3vw,32px)] font-bold text-white">
+              <h2 className="font-[family-name:var(--font-head)] text-[clamp(22px,3vw,30px)] font-bold">
                 {cms.contactBandTitle}
               </h2>
-              <p className="mt-1.5 text-base text-[#d2c9c0]">{cms.contactBandSubtitle}</p>
-              <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-[#e7dfd7]">
-                <MapPin className="h-4 w-4 text-[var(--orange)]" />
+              <p className="mt-1.5 text-base text-[#5a4a3e] [html[data-theme='dark']_&]:text-[#d2c9c0]">
+                {cms.contactBandSubtitle}
+              </p>
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#f6e6d8] px-3.5 py-1 text-sm font-medium text-[#4a3a2e] [html[data-theme='dark']_&]:bg-white/10 [html[data-theme='dark']_&]:text-[#e7dfd7]">
+                <MapPin className="h-4 w-4 text-[#b85a00]" />
                 {cms.addressBn}
               </p>
             </div>
@@ -255,7 +253,7 @@ export function HomeEditorialSections({ cms }: HomeEditorialSectionsProps) {
                   href={`https://wa.me/${cms.whatsappNumber}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 bg-[#25d366] px-6 py-3.5 font-[family-name:var(--font-head)] text-[15px] font-bold text-[#08240f] transition-transform hover:-translate-y-0.5"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#25d366] px-6 py-3.5 font-[family-name:var(--font-head)] text-[15px] font-bold text-[#08240f] shadow-[0_12px_26px_-12px_rgba(37,211,102,0.75)] transition-transform hover:-translate-y-0.5"
                 >
                   WhatsApp-এ মেসেজ করুন
                 </a>
@@ -263,7 +261,7 @@ export function HomeEditorialSections({ cms }: HomeEditorialSectionsProps) {
               <MagneticField strength={8}>
                 <a
                   href={`tel:+${cms.whatsappNumber}`}
-                  className="flex items-center justify-center gap-2 border border-white/30 bg-white px-6 py-3.5 font-[family-name:var(--font-head)] text-[15px] font-bold text-[#171311] transition-colors hover:border-[var(--orange)] hover:bg-[var(--orange)]"
+                  className="flex items-center justify-center gap-2 rounded-xl border-2 border-[#1c1714] bg-transparent px-6 py-3.5 font-[family-name:var(--font-head)] text-[15px] font-bold text-[#1c1714] transition-colors hover:bg-[#1c1714] hover:text-white [html[data-theme='dark']_&]:border-white/40 [html[data-theme='dark']_&]:text-white [html[data-theme='dark']_&]:hover:bg-white [html[data-theme='dark']_&]:hover:text-[#1c1714]"
                 >
                   <PhoneCall className="h-4 w-4" />
                   কল: {cms.phoneDisplay}

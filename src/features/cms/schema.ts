@@ -28,6 +28,8 @@ export const storefrontCmsSchema = z.object({
   instagramUrl: z.string().trim().url().max(300),
   deliveryEtaDhakaBn: z.string().trim().min(1).max(60),
   deliveryEtaOutsideBn: z.string().trim().min(1).max(60),
+  deliveryFeeDhaka: z.coerce.number().int().min(0).max(5000).default(120),
+  deliveryFeeOutside: z.coerce.number().int().min(0).max(5000).default(120),
   sizeExchangeDays: z.coerce.number().int().min(1).max(60),
   topAnnouncementText: z.string().trim().min(1).max(160),
   marqueeItems: z.array(z.string().trim().min(1).max(160)).min(1).max(16),
@@ -81,6 +83,8 @@ export const INITIAL_STOREFRONT_CMS_SEED: StorefrontCmsConfig = {
   instagramUrl: "https://www.instagram.com/skaymax.inc/",
   deliveryEtaDhakaBn: "১–২ দিন",
   deliveryEtaOutsideBn: "৩–৪ দিন",
+  deliveryFeeDhaka: 120,
+  deliveryFeeOutside: 120,
   sizeExchangeDays: 3,
   topAnnouncementText: "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি",
   marqueeItems: [

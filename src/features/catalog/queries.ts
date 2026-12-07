@@ -165,10 +165,19 @@ function compareRefKeys(a: string | null, b: string | null): number {
   return (a ?? "").localeCompare(b ?? "");
 }
 
+function withFastRedisTimeout<T>(promise: Promise<T>, ms = 350): Promise<T | null> {
+  return Promise.race([
+    promise,
+    new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), ms);
+    }),
+  ]);
+}
+
 async function readProductMetaCache(slug: string): Promise<CachedProductMeta | null> {
   try {
     const redis = getRedis();
-    const raw = await redis.get(REDIS_KEYS.product(slug));
+    const raw = await withFastRedisTimeout(redis.get(REDIS_KEYS.product(slug)), 350);
     if (!raw) return null;
     return JSON.parse(raw) as CachedProductMeta;
   } catch {
@@ -179,11 +188,14 @@ async function readProductMetaCache(slug: string): Promise<CachedProductMeta | n
 async function writeProductMetaCache(slug: string, meta: CachedProductMeta): Promise<void> {
   try {
     const redis = getRedis();
-    await redis.set(
-      REDIS_KEYS.product(slug),
-      JSON.stringify(meta),
-      "EX",
-      REDIS_TTL_SECONDS.productCache
+    await withFastRedisTimeout(
+      redis.set(
+        REDIS_KEYS.product(slug),
+        JSON.stringify(meta),
+        "EX",
+        REDIS_TTL_SECONDS.productCache
+      ),
+      350
     );
   } catch {
     // Redis cache is optional; database remains source of truth.
@@ -191,57 +203,62 @@ async function writeProductMetaCache(slug: string, meta: CachedProductMeta): Pro
 }
 
 export async function invalidateProductCache(slug?: string): Promise<void> {
+  catalogMemoryCache = null;
   try {
     const redis = getRedis();
     if (slug) {
-      await redis.del(REDIS_KEYS.product(slug));
+      await withFastRedisTimeout(redis.del(REDIS_KEYS.product(slug)), 350);
     }
-    const keys = await redis.keys(`${REDIS_KEYS.productListPrefix()}*`);
-    if (keys.length > 0) {
-      await redis.del(...keys);
+    const keys = await withFastRedisTimeout(
+      redis.keys(`${REDIS_KEYS.productListPrefix()}*`),
+      350
+    );
+    if (keys && keys.length > 0) {
+      await withFastRedisTimeout(redis.del(...keys), 350);
     }
   } catch {
     // Ignore cache invalidation error if Redis is unavailable.
   }
 }
 
-export async function getAllActiveProducts(
-  filters: CatalogFilterOptions = {}
-): Promise<{ items: CatalogProductDto[]; total: number }> {
-  const rows = await db
-    .select({
-      id: products.id,
-      referenceKey: products.referenceKey,
-      slug: products.slug,
-      categorySlug: categories.slug,
-      categoryNameBn: categories.nameBn,
-      nameBn: products.nameBn,
-      descriptionBn: products.descriptionBn,
-      price: products.price,
-      colorTags: products.colorTags,
-      searchKeywords: products.searchKeywords,
-      isNewArrival: products.isNewArrival,
-      isFeatured: products.isFeatured,
-      showInHero: products.showInHero,
-    })
-    .from(products)
-    .innerJoin(categories, eq(products.categoryId, categories.id))
-    .where(eq(products.isActive, true))
-    .orderBy(asc(products.createdAt));
+type HydratedCatalogEntry = CatalogProductDto & { searchKeywords: string };
+const CATALOG_MEMORY_TTL_MS = 10_000;
+let catalogMemoryCache: { data: HydratedCatalogEntry[]; expiresAt: number } | null = null;
 
-  if (rows.length === 0) {
-    return { items: [], total: 0 };
+async function loadHydratedCatalogList(): Promise<HydratedCatalogEntry[]> {
+  if (catalogMemoryCache && Date.now() < catalogMemoryCache.expiresAt) {
+    return catalogMemoryCache.data;
   }
 
-  const imageRows = await db
-    .select()
-    .from(productImages)
-    .orderBy(asc(productImages.position));
+  const [rows, imageRows, variantRows] = await Promise.all([
+    db
+      .select({
+        id: products.id,
+        referenceKey: products.referenceKey,
+        slug: products.slug,
+        categorySlug: categories.slug,
+        categoryNameBn: categories.nameBn,
+        nameBn: products.nameBn,
+        descriptionBn: products.descriptionBn,
+        price: products.price,
+        colorTags: products.colorTags,
+        searchKeywords: products.searchKeywords,
+        isNewArrival: products.isNewArrival,
+        isFeatured: products.isFeatured,
+        showInHero: products.showInHero,
+      })
+      .from(products)
+      .innerJoin(categories, eq(products.categoryId, categories.id))
+      .where(eq(products.isActive, true))
+      .orderBy(asc(products.createdAt)),
+    db.select().from(productImages).orderBy(asc(productImages.position)),
+    db.select().from(variants).orderBy(asc(variants.size)),
+  ]);
 
-  const variantRows = await db
-    .select()
-    .from(variants)
-    .orderBy(asc(variants.size));
+  if (rows.length === 0) {
+    catalogMemoryCache = { data: [], expiresAt: Date.now() + CATALOG_MEMORY_TTL_MS };
+    return [];
+  }
 
   const imagesByProduct = new Map<string, typeof imageRows>();
   for (const img of imageRows) {
@@ -262,7 +279,7 @@ export async function getAllActiveProducts(
     variantsByProduct.set(v.productId, arr);
   }
 
-  const hydrated = rows.map((row) => {
+  const hydrated: HydratedCatalogEntry[] = rows.map((row) => {
     const imgs = imagesByProduct.get(row.id) ?? [];
     const cardImg = imgs.find((i) => i.kind === "card") ?? imgs[0];
     const fullImg = imgs.find((i) => i.kind === "full") ?? imgs[0];
@@ -289,6 +306,18 @@ export async function getAllActiveProducts(
       showInHero: row.showInHero,
     };
   });
+
+  catalogMemoryCache = { data: hydrated, expiresAt: Date.now() + CATALOG_MEMORY_TTL_MS };
+  return hydrated;
+}
+
+export async function getAllActiveProducts(
+  filters: CatalogFilterOptions = {}
+): Promise<{ items: CatalogProductDto[]; total: number }> {
+  const hydrated = await loadHydratedCatalogList();
+  if (hydrated.length === 0) {
+    return { items: [], total: 0 };
+  }
 
   const filtered = hydrated
     .filter((item) => (!filters.newArrivalOnly || item.isNewArrival))

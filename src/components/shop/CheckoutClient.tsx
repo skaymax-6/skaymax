@@ -21,6 +21,7 @@ import {
   STORE_INFO,
 } from "@/lib/config/business";
 import { formatBdtBn, toBnDigits } from "@/lib/money";
+import { safeUuidV4 } from "@/lib/utils";
 import { useCartStore } from "@/features/cart/store";
 import type { CreatedOrderSummary } from "@/server/services/orders";
 import { CheckoutSteps } from "./CheckoutSteps";
@@ -30,6 +31,8 @@ interface CheckoutClientProps {
     dhaka: number | null;
     outside: number | null;
     isConfigured: boolean;
+    etaDhakaBn?: string;
+    etaOutsideBn?: string;
   };
 }
 
@@ -55,7 +58,7 @@ export function CheckoutClient({ deliveryFees }: CheckoutClientProps) {
     if (idemRef.current && idemRef.current.sig === cartSignature) {
       return idemRef.current.key;
     }
-    const nextKey = crypto.randomUUID();
+    const nextKey = safeUuidV4();
     idemRef.current = { sig: cartSignature, key: nextKey };
     return nextKey;
   }
@@ -65,8 +68,8 @@ export function CheckoutClient({ deliveryFees }: CheckoutClientProps) {
   const currentFee = isDhakaDistrict(district) ? deliveryFees.dhaka : deliveryFees.outside;
   const estimatedTotal = currentFee !== null ? subtotal + currentFee : subtotal;
   const etaBn = isDhakaDistrict(district)
-    ? STORE_INFO.deliveryEtaDhakaBn
-    : STORE_INFO.deliveryEtaOutsideBn;
+    ? (deliveryFees.etaDhakaBn ?? STORE_INFO.deliveryEtaDhakaBn)
+    : (deliveryFees.etaOutsideBn ?? STORE_INFO.deliveryEtaOutsideBn);
 
   useEffect(() => {
     if (items.length > 0 && !completedOrder) {
@@ -338,6 +341,7 @@ export function CheckoutClient({ deliveryFees }: CheckoutClientProps) {
               <textarea
                 rows={2}
                 required
+                minLength={5}
                 autoComplete="street-address"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}

@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
-import { resolveDeliveryFee, type OrderStatus } from "@/lib/config/business";
+import { invalidateProductCache } from "@/features/catalog/queries";
+import { resolveLiveDeliveryFee } from "@/features/cms/queries";
+import type { OrderStatus } from "@/lib/config/business";
 import { computeOrderTotals } from "@/lib/money";
 import type { CreateOrderInput, TrackOrderInput } from "@/lib/validation";
 import {
@@ -153,7 +155,7 @@ export async function createOrderAtomic(
 ): Promise<CreatedOrderSummary> {
   let deliveryConfig: { amount: number; isConfigured: boolean };
   try {
-    deliveryConfig = resolveDeliveryFee(input.district);
+    deliveryConfig = await resolveLiveDeliveryFee(input.district);
   } catch (err) {
     throw new OrderError("CONFIG_MISSING", 503, (err as Error).message);
   }
@@ -300,40 +302,46 @@ export async function createOrderAtomic(
   );
 
   if (!createdOrder.replayed) {
+    void invalidateProductCache().catch(() => {});
     try {
       const queue = getNotificationQueue();
-      await queue.addBulk([
-        {
-          name: "order_confirmation_sms",
-          data: {
-            type: "order_confirmation_sms",
-            orderId: summary.id,
-            orderNo: summary.orderNo,
-            phone: summary.phone,
-            customerName: summary.customerName,
-            total: summary.total,
+      await Promise.race([
+        queue.addBulk([
+          {
+            name: "order_confirmation_sms",
+            data: {
+              type: "order_confirmation_sms",
+              orderId: summary.id,
+              orderNo: summary.orderNo,
+              phone: summary.phone,
+              customerName: summary.customerName,
+              total: summary.total,
+            },
           },
-        },
-        {
-          name: "admin_new_order_alert",
-          data: {
-            type: "admin_new_order_alert",
-            orderId: summary.id,
-            orderNo: summary.orderNo,
-            total: summary.total,
-            district: summary.district,
+          {
+            name: "admin_new_order_alert",
+            data: {
+              type: "admin_new_order_alert",
+              orderId: summary.id,
+              orderNo: summary.orderNo,
+              total: summary.total,
+              district: summary.district,
+            },
           },
-        },
-        {
-          name: "meta_capi_purchase",
-          data: {
-            type: "meta_capi_purchase",
-            orderId: summary.id,
-            orderNo: summary.orderNo,
-            phone: summary.phone,
-            total: summary.total,
+          {
+            name: "meta_capi_purchase",
+            data: {
+              type: "meta_capi_purchase",
+              orderId: summary.id,
+              orderNo: summary.orderNo,
+              phone: summary.phone,
+              total: summary.total,
+            },
           },
-        },
+        ]),
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 750);
+        }),
       ]);
     } catch (err) {
       // Never fail a committed order because Redis/BullMQ queue is offline.

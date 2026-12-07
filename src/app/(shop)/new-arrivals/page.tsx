@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { CatalogExplorer } from "@/components/shop/CatalogExplorer";
 import { getAllActiveProducts } from "@/features/catalog/queries";
 import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
+import { formatDbUnavailableMessage } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "নতুন কালেকশন (New Arrivals)",
@@ -45,7 +46,7 @@ async function NewArrivalsContent({ searchParams }: NewArrivalsPageProps) {
     });
     items = res.items;
   } catch (err) {
-    console.error("[NewArrivalsPage] Failed to load:", err);
+    console.warn("[NewArrivalsPage] Database unavailable:", formatDbUnavailableMessage(err));
     dbError = true;
   }
 
@@ -75,22 +76,26 @@ async function NewArrivalsContent({ searchParams }: NewArrivalsPageProps) {
 export default function NewArrivalsPage(props: NewArrivalsPageProps) {
   return (
     <main>
-      <section className="bg-[#161412] py-12 text-white md:py-16">
+      <section className="border-b border-[#eadfd2] bg-[linear-gradient(135deg,#fcefe2,#f0d6bf)] py-12 text-[#1c1714] md:py-16">
         <div className="mx-auto flex max-w-[1280px] flex-col justify-between gap-4 px-4 sm:px-6 md:flex-row md:items-end lg:px-8">
           <div>
-            <p className="font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.22em] text-[var(--orange)] uppercase">
+            <p className="font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.22em] text-[#c25e00] uppercase">
               Fresh Studio Drop · New Arrivals
             </p>
             <h1 className="mt-1.5 font-[family-name:var(--font-head)] text-[clamp(28px,4vw,42px)] leading-tight font-bold">
               নতুন কালেকশন (New Arrivals)
             </h1>
-            <p className="mt-2 max-w-[54ch] text-sm text-[#c2bbb3] md:text-base">
+            <p className="mt-2 max-w-[54ch] text-sm text-[#43372f] md:text-base">
               নতুন সিগনেচার কলার পাঞ্জাবি ও প্রিমিয়াম ইমিরাতি থোব — কোন রঙ ও সাইজ স্টকে আছে সরাসরি দেখুন ও অর্ডার করুন।
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs text-[#ffd8b0]">
-            <span className="border border-white/15 px-3 py-1.5">লাইভ স্টক আপডেট</span>
-            <span className="border border-white/15 px-3 py-1.5">সারা দেশে COD</span>
+          <div className="flex flex-wrap gap-2 text-xs font-semibold text-[#1c1714]">
+            <span className="rounded border-l-4 border-[var(--orange)] bg-white/85 px-3 py-1.5 shadow-xs">
+              লাইভ স্টক আপডেট
+            </span>
+            <span className="rounded border-l-4 border-[var(--orange)] bg-white/85 px-3 py-1.5 shadow-xs">
+              সারা দেশে COD
+            </span>
           </div>
         </div>
       </section>

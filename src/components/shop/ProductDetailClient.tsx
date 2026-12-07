@@ -31,6 +31,7 @@ import {
   type ProductSize,
 } from "@/lib/config/business";
 import { formatBdtBn, toBnDigits } from "@/lib/money";
+import { safeUuidV4 } from "@/lib/utils";
 import { useCartStore } from "@/features/cart/store";
 import type { CatalogProductDto } from "@/features/catalog/types";
 import type { CreatedOrderSummary } from "@/server/services/orders";
@@ -44,13 +45,15 @@ interface ProductDetailClientProps {
     dhaka: number | null;
     outside: number | null;
     isConfigured: boolean;
+    etaDhakaBn?: string;
+    etaOutsideBn?: string;
   };
 }
 
 export function ProductDetailClient({
   product,
   initialSize,
-  deliveryFees = { dhaka: null, outside: null, isConfigured: false },
+  deliveryFees = { dhaka: 120, outside: 120, isConfigured: true },
 }: ProductDetailClientProps) {
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
@@ -188,7 +191,7 @@ export function ProductDetailClient({
     if (waIdemRef.current && waIdemRef.current.sig === sig) {
       return waIdemRef.current.key;
     }
-    const key = crypto.randomUUID();
+    const key = safeUuidV4();
     waIdemRef.current = { sig, key };
     return key;
   }
@@ -909,7 +912,7 @@ export function ProductDetailClient({
                     <textarea
                       required
                       rows={2}
-                      minLength={8}
+                      minLength={5}
                       value={waAddress}
                       onChange={(e) => setWaAddress(e.target.value)}
                       placeholder="বাড়ি নং, রোড নং, এলাকা, থানা..."

@@ -1,19 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f4f4f2;
-  --surface: #ffffff;
-  --ink: #141414;
-  --muted: #4d4d4d;
-  --line: #dcdcd8;
+  --bg: #f6f1ea;
+  --surface: #fffdf9;
+  --ink: #1c1714;
+  --muted: #5c534c;
+  --line: #e3d9cc;
   --rail: #3a312b;
-  --orange: #f28a1e;
-  --red: #e8302b;
-  --peach-bg: #f5efe6;
-  --peach-surface: #fcf9f4;
-  --peach-ink: #1a1512;
-  --peach-muted: #5a5047;
-  --peach-line: #dfd4c5;
+  --orange: #e8721a;
+  --red: #d9342b;
+  --peach-bg: #f6f1ea;
+  --peach-surface: #fffdf9;
+  --peach-ink: #1c1714;
+  --peach-muted: #5c534c;
+  --peach-line: #e3d9cc;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -65,15 +65,11 @@ html.lenis body {
   height: auto;
 }
 
-.lenis.lenis-smooth {
+html.lenis.lenis-smooth {
   scroll-behavior: auto !important;
 }
 
-.lenis.lenis-smooth [data-lenis-prevent] {
-  overscroll-behavior: contain;
-}
-
-.lenis.lenis-stopped {
+html.lenis.lenis-stopped {
   overflow: clip;
 }
 
@@ -81,9 +77,9 @@ body {
   overflow-x: clip;
   background-color: var(--peach-bg);
   background-image:
-    radial-gradient(1200px 620px at 90% -8%, rgba(255, 255, 255, 0.72), transparent 65%),
-    radial-gradient(880px 540px at 4% 55%, rgba(224, 185, 146, 0.16), transparent 68%);
-  background-attachment: fixed;
+    radial-gradient(900px 520px at 88% -4%, rgba(255, 255, 255, 0.85), transparent 62%),
+    radial-gradient(900px 560px at 2% 40%, rgba(246, 205, 170, 0.38), transparent 62%),
+    radial-gradient(1000px 640px at 50% 112%, rgba(240, 190, 150, 0.32), transparent 62%);
   background-repeat: no-repeat;
   color: var(--peach-ink);
   font-family: var(--font-body);

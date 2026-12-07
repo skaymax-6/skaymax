@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Fast path: if PostgreSQL (5438) and Redis (6382) are already live, exit immediately.
+if pg_isready -h 127.0.0.1 -p 5438 >/dev/null 2>&1 && [ "$(redis-cli -h 127.0.0.1 -p 6382 ping 2>/dev/null || true)" = "PONG" ]; then
+  pg_isready -h 127.0.0.1 -p 5438
+  redis-cli -h 127.0.0.1 -p 6382 ping
+  exit 0
+fi
+
 dpkg --configure -a || true
 
 PG_CONF="/etc/postgresql/18/main/postgresql.conf"

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
+  Download,
   ExternalLink,
   Plus,
   Save,
@@ -11,8 +12,8 @@ import {
   Sparkles,
   Upload,
 } from "lucide-react";
-import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
-import { formatBdtBn, toBnDigits } from "@/lib/money";
+import { CATALOG_PRICES_BDT, PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
+import { formatBdtEn } from "@/lib/money";
 
 interface AdminVariant {
   id: string;
@@ -40,27 +41,129 @@ interface AdminProduct {
   variants: AdminVariant[];
 }
 
-export function AdminProductsClient() {
+export type ProductViewMode =
+  | "all"
+  | "new-arrival"
+  | "panjabi"
+  | "emirati-thobe"
+  | "hero"
+  | "oos";
+
+const VIEW_META: Record<
+  ProductViewMode,
+  {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    defaultCategory: "panjabi" | "emirati-thobe";
+    defaultPrice: string;
+    addLabel: string;
+    storePreviewHref: string;
+    storePreviewLabel: string;
+  }
+> = {
+  all: {
+    kicker: "Catalog Management",
+    title: "All Products & Stock Control",
+    subtitle:
+      "Manage pricing, descriptions, storefront placements, R2 images, and per-size stock across the entire catalog.",
+    defaultCategory: "panjabi",
+    defaultPrice: String(CATALOG_PRICES_BDT.panjabi),
+    addLabel: "Add Product",
+    storePreviewHref: "/products",
+    storePreviewLabel: "View Public Catalog",
+  },
+  "new-arrival": {
+    kicker: "New Arrivals Studio",
+    title: "New Arrivals & Hanger Rack",
+    subtitle:
+      "Items shown here populate the Homepage Hanger Rack carousel and the public /new-arrivals page.",
+    defaultCategory: "panjabi",
+    defaultPrice: String(CATALOG_PRICES_BDT.panjabi),
+    addLabel: "Add New Arrival",
+    storePreviewHref: "/new-arrivals",
+    storePreviewLabel: "Preview /new-arrivals",
+  },
+  panjabi: {
+    kicker: "Signature Panjabi Line",
+    title: "Signature Panjabi Catalog",
+    subtitle: "Dedicated control center for collar-contrast Panjabis, variants, pricing, and R2 media.",
+    defaultCategory: "panjabi",
+    defaultPrice: String(CATALOG_PRICES_BDT.panjabi),
+    addLabel: "Add Panjabi",
+    storePreviewHref: "/products?category=panjabi",
+    storePreviewLabel: "View Panjabi Store",
+  },
+  "emirati-thobe": {
+    kicker: "Emirati Thobe Series",
+    title: "Emirati Thobe Catalog",
+    subtitle: "Dedicated inventory, sizing, color tags, and R2 photos for your Emirati Thobe collection.",
+    defaultCategory: "emirati-thobe",
+    defaultPrice: String(CATALOG_PRICES_BDT.emiratiThobe),
+    addLabel: "Add Emirati Thobe",
+    storePreviewHref: "/products?category=emirati-thobe",
+    storePreviewLabel: "View Thobe Store",
+  },
+  hero: {
+    kicker: "Homepage Merchandising",
+    title: "Hero 5-Card Slider & Lookbook",
+    subtitle:
+      "The first 5 active Panjabis marked Hero Slider appear in the Homepage 5-card upright hero deck.",
+    defaultCategory: "panjabi",
+    defaultPrice: String(CATALOG_PRICES_BDT.panjabi),
+    addLabel: "Add Hero Product",
+    storePreviewHref: "/",
+    storePreviewLabel: "Preview Homepage Hero",
+  },
+  oos: {
+    kicker: "Inventory Replenishment",
+    title: "Low Stock & Out-of-Stock Triage",
+    subtitle: "Products with sizes at 0 stock (Out of Stock) or low inventory (≤ 3 pcs).",
+    defaultCategory: "panjabi",
+    defaultPrice: String(CATALOG_PRICES_BDT.panjabi),
+    addLabel: "Add Product",
+    storePreviewHref: "/admin/customers",
+    storePreviewLabel: "View Stock Alerts",
+  },
+};
+
+function escapeCsvCell(value: string | number | boolean): string {
+  const s = String(value);
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+interface AdminProductsClientProps {
+  section?: ProductViewMode;
+}
+
+export function AdminProductsClient({ section = "all" }: AdminProductsClientProps) {
+  const filterMode = section;
+  const meta = VIEW_META[filterMode];
+
   const [items, setItems] = useState<AdminProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [filterMode, setFilterMode] = useState<string>("all");
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [allCategoryFilter, setAllCategoryFilter] = useState<"all" | "panjabi" | "emirati-thobe">("all");
+  const [zeroStockOnly, setZeroStockOnly] = useState(false);
 
   const [showCreate, setShowCreate] = useState(false);
   const [newSlug, setNewSlug] = useState("");
-  const [newCategory, setNewCategory] = useState<"panjabi" | "emirati-thobe">("panjabi");
+  const [newCategory, setNewCategory] = useState<"panjabi" | "emirati-thobe">(
+    meta.defaultCategory
+  );
   const [newNameBn, setNewNameBn] = useState("");
   const [newDescBn, setNewDescBn] = useState("");
   const [newColors, setNewColors] = useState("");
-  const [newPrice, setNewPrice] = useState("2450");
+  const [newPrice, setNewPrice] = useState(meta.defaultPrice);
   const [newCardUrl, setNewCardUrl] = useState("");
   const [newFullUrl, setNewFullUrl] = useState("");
-  const [newIsNewArrival, setNewIsNewArrival] = useState(true);
-  const [newIsFeatured, setNewIsFeatured] = useState(false);
-  const [newShowInHero, setNewShowInHero] = useState(true);
+  const [newIsNewArrival, setNewIsNewArrival] = useState(filterMode === "new-arrival" || filterMode === "all");
+  const [newIsFeatured, setNewIsFeatured] = useState(filterMode === "hero");
+  const [newShowInHero, setNewShowInHero] = useState(filterMode === "hero" || filterMode === "all");
   const [newStock, setNewStock] = useState<Record<ProductSize, number>>({
     M: 10,
     L: 10,
@@ -73,12 +176,12 @@ export function AdminProductsClient() {
       const res = await fetch("/api/admin/products");
       const data = (await res.json()) as { items?: AdminProduct[]; error?: string };
       if (!res.ok) {
-        setErrorMsg(data.error ?? "পণ্য লোড করা যায়নি।");
+        setErrorMsg(data.error ?? "Failed to load product catalog.");
         return;
       }
       setItems(data.items ?? []);
     } catch {
-      setErrorMsg("নেটওয়ার্ক সমস্যা।");
+      setErrorMsg("Network error while loading products.");
     } finally {
       setLoading(false);
     }
@@ -91,13 +194,13 @@ export function AdminProductsClient() {
         const data = (await res.json()) as { items?: AdminProduct[]; error?: string };
         if (!active) return;
         if (!res.ok) {
-          setErrorMsg(data.error ?? "পণ্য লোড করা যায়নি।");
+          setErrorMsg(data.error ?? "Failed to load product catalog.");
           return;
         }
         setItems(data.items ?? []);
       })
       .catch(() => {
-        if (active) setErrorMsg("নেটওয়ার্ক সমস্যা।");
+        if (active) setErrorMsg("Network error while loading products.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -107,16 +210,30 @@ export function AdminProductsClient() {
     };
   }, []);
 
-  async function uploadImage(file: File): Promise<string | null> {
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-    const data = (await res.json()) as { url?: string; error?: string };
-    if (!res.ok || !data.url) {
-      setErrorMsg(data.error ?? "ছবি আপলোড ব্যর্থ হয়েছে।");
+  async function uploadImage(file: File, targetKey: string): Promise<string | null> {
+    setUploadingKey(targetKey);
+    setErrorMsg(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const data = (await res.json()) as { url?: string; storage?: "r2" | "local"; error?: string };
+      if (!res.ok || !data.url) {
+        setErrorMsg(data.error ?? "Image upload failed.");
+        return null;
+      }
+      setStatusMsg(
+        data.storage === "r2"
+          ? "Image optimized to WebP and uploaded to Cloudflare R2 CDN. Click Save to publish."
+          : "Image optimized to WebP and saved locally (/images/uploads). Click Save to publish."
+      );
+      return data.url;
+    } catch {
+      setErrorMsg("Network error while uploading image.");
       return null;
+    } finally {
+      setUploadingKey(null);
     }
-    return data.url;
   }
 
   async function handleSaveProduct(product: AdminProduct) {
@@ -144,13 +261,13 @@ export function AdminProductsClient() {
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setErrorMsg(data.error ?? "আপডেট ব্যর্থ হয়েছে।");
+        setErrorMsg(data.error ?? "Failed to update product.");
         return;
       }
-      setStatusMsg(`"${product.nameBn}" সেভ হয়েছে এবং স্টোরফ্রন্ট ক্যাশ আপডেট হয়েছে।`);
+      setStatusMsg(`Saved "${product.nameBn}" and refreshed storefront cache.`);
       await loadProducts();
     } catch {
-      setErrorMsg("আপডেট ব্যর্থ হয়েছে।");
+      setErrorMsg("Failed to save changes.");
     } finally {
       setSavingId(null);
     }
@@ -186,7 +303,7 @@ export function AdminProductsClient() {
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setErrorMsg(data.error ?? "পণ্য তৈরি ব্যর্থ হয়েছে।");
+        setErrorMsg(data.error ?? "Failed to create product.");
         return;
       }
       setShowCreate(false);
@@ -196,10 +313,10 @@ export function AdminProductsClient() {
       setNewColors("");
       setNewCardUrl("");
       setNewFullUrl("");
-      setStatusMsg("নতুন পণ্য তৈরি হয়েছে এবং ওয়েবসাইটে যোগ হয়েছে।");
+      setStatusMsg("New product created and published to the storefront.");
       await loadProducts();
     } catch {
-      setErrorMsg("পণ্য তৈরি ব্যর্থ হয়েছে।");
+      setErrorMsg("Failed to create product.");
     }
   }
 
@@ -233,11 +350,62 @@ export function AdminProductsClient() {
     );
   }
 
+  function exportInventoryCsv() {
+    const header = [
+      "Slug",
+      "Category",
+      "Product Name",
+      "Price (BDT)",
+      "Active",
+      "New Arrival",
+      "Hero",
+      "Lookbook Featured",
+      "SKU",
+      "Size",
+      "Stock",
+    ];
+    const rows = filteredProducts.flatMap((p) =>
+      p.variants.map((v) =>
+        [
+          p.slug,
+          p.categorySlug,
+          p.nameBn,
+          p.price,
+          p.isActive,
+          p.isNewArrival,
+          p.showInHero,
+          p.isFeatured,
+          v.sku,
+          v.size,
+          v.stock,
+        ]
+          .map(escapeCsvCell)
+          .join(",")
+      )
+    );
+    const csv = [header.map(escapeCsvCell).join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `skaymax-inventory-${filterMode}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   const filteredProducts = items.filter((p) => {
+    if (filterMode === "all" && allCategoryFilter !== "all" && p.categorySlug !== allCategoryFilter) {
+      return false;
+    }
     if (filterMode === "panjabi" && p.categorySlug !== "panjabi") return false;
     if (filterMode === "emirati-thobe" && p.categorySlug !== "emirati-thobe") return false;
     if (filterMode === "new-arrival" && !p.isNewArrival) return false;
-    if (filterMode === "oos" && !p.variants.some((v) => v.stock <= 0)) return false;
+    if (filterMode === "hero" && !p.showInHero && !p.isFeatured) return false;
+    if (filterMode === "oos") {
+      const hasZero = p.variants.some((v) => v.stock <= 0);
+      const hasLow = p.variants.some((v) => v.stock <= 3);
+      if (zeroStockOnly ? !hasZero : !hasLow) return false;
+    }
 
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
@@ -248,63 +416,200 @@ export function AdminProductsClient() {
     );
   });
 
-  const oosVariantProductsCount = items.filter((p) => p.variants.some((v) => v.stock <= 0)).length;
+  const panjabiCount = items.filter((p) => p.categorySlug === "panjabi").length;
+  const thobeCount = items.filter((p) => p.categorySlug === "emirati-thobe").length;
   const newArrivalsCount = items.filter((p) => p.isNewArrival).length;
+  const heroSlots = items
+    .filter((p) => p.isActive && p.showInHero && p.categorySlug === "panjabi")
+    .slice(0, 5);
+  const oosVariantProductsCount = items.filter((p) => p.variants.some((v) => v.stock <= 0)).length;
+  const visibleStockTotal = filteredProducts.reduce(
+    (sum, p) => sum + p.variants.reduce((s, v) => s + v.stock, 0),
+    0
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-[family-name:var(--font-head)] text-2xl font-bold">
-            পণ্য, প্লেসমেন্ট ও স্টক কন্ট্রোল
-          </h1>
-          <p className="text-sm text-[#5b534e]">
-            কোন পণ্য ওয়েবসাইটের কোথায় (New Arrival, Lookbook, Hero) দেখাবে এবং কোন সাইজে Stock ০ (Out of Stock) তা এখান থেকেই সেট করুন।
+          <p className="font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.2em] text-[#9c4c00] uppercase">
+            {meta.kicker}
           </p>
+          <h1 className="font-[family-name:var(--font-head)] text-2xl font-bold">
+            {meta.title}
+          </h1>
+          <p className="text-sm text-[#5b534e]">{meta.subtitle}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-b-4 border-[var(--orange)] bg-[#161412] px-4 py-2.5 text-sm font-bold text-white sm:w-auto"
-        >
-          <Plus className="h-4 w-4 text-[var(--orange)]" />
-          {showCreate ? "বন্ধ করুন" : "নতুন পণ্য যোগ করুন"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={meta.storePreviewHref}
+            target={meta.storePreviewHref.startsWith("/admin") ? undefined : "_blank"}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#dcd4ca] bg-white px-4 py-2.5 text-xs font-bold text-[#141414] hover:border-[var(--orange)]"
+          >
+            {meta.storePreviewLabel}
+            <ExternalLink className="h-3.5 w-3.5 text-[#9c4c00]" />
+          </Link>
+          <button
+            type="button"
+            onClick={exportInventoryCsv}
+            disabled={filteredProducts.length === 0}
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#dcd4ca] bg-white px-4 py-2.5 text-xs font-bold text-[#141414] hover:border-[var(--orange)] disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5 text-[#9c4c00]" />
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setNewCategory(meta.defaultCategory);
+              setNewPrice(meta.defaultPrice);
+              setShowCreate((v) => !v);
+            }}
+            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border-b-4 border-[var(--orange)] bg-[#161412] px-4 py-2.5 text-xs font-bold text-white"
+          >
+            <Plus className="h-4 w-4 text-[var(--orange)]" />
+            {showCreate ? "Close Form" : meta.addLabel}
+          </button>
+        </div>
       </div>
 
-      {/* Category, Placement & Stock Filter Toolbar */}
+      {/* Section-Specific Quick Metric Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-[#dcd4ca] bg-white px-4 py-3">
+          <p className="text-[10px] font-bold text-[#5b534e] uppercase">In This Section</p>
+          <p className="mt-1 font-[family-name:var(--font-head)] text-xl font-extrabold">
+            {filteredProducts.length} items
+          </p>
+        </div>
+        <div className="rounded-xl border border-[#dcd4ca] bg-white px-4 py-3">
+          <p className="text-[10px] font-bold text-[#5b534e] uppercase">Total Stock Units</p>
+          <p className="mt-1 font-[family-name:var(--font-head)] text-xl font-extrabold text-[#15803d]">
+            {visibleStockTotal} pcs
+          </p>
+        </div>
+        <div className="rounded-xl border border-[#dcd4ca] bg-white px-4 py-3">
+          <p className="text-[10px] font-bold text-[#5b534e] uppercase">Active New Arrivals</p>
+          <p className="mt-1 font-[family-name:var(--font-head)] text-xl font-extrabold text-[#9c4c00]">
+            {newArrivalsCount}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[#dcd4ca] bg-white px-4 py-3">
+          <p className="text-[10px] font-bold text-[#5b534e] uppercase">OOS Variants</p>
+          <p className="mt-1 font-[family-name:var(--font-head)] text-xl font-extrabold text-[#c4201c]">
+            {oosVariantProductsCount}
+          </p>
+        </div>
+      </div>
+
+      {/* Dedicated Hero 5-Slot Preview Strip (only on Hero & Featured page) */}
+      {filterMode === "hero" && !loading && (
+        <section className="rounded-2xl border border-[#dcd4ca] bg-white p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-[family-name:var(--font-head)] text-sm font-bold">
+                Live Homepage 5-Card Hero Slots ({heroSlots.length}/5 active)
+              </h2>
+              <p className="text-xs text-[#5b534e]">
+                These Panjabis currently fill the 5 upright slots in your Homepage Hero deck.
+              </p>
+            </div>
+            <Link
+              href="/"
+              target="_blank"
+              className="text-xs font-bold text-[#9c4c00] hover:underline"
+            >
+              Open Live Hero ↗
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {heroSlots.map((slot, idx) => (
+              <div
+                key={slot.id}
+                className="flex items-center gap-2.5 rounded-xl border border-[#ece6de] bg-[#faf7f3] p-2"
+              >
+                <Image
+                  src={slot.cardImageUrl}
+                  alt={slot.nameBn}
+                  width={44}
+                  height={108}
+                  className="aspect-[535/1312] w-10 shrink-0 rounded object-cover object-top"
+                />
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold text-[#9c4c00] uppercase">
+                    Slot 0{idx + 1}
+                  </span>
+                  <p className="truncate text-xs font-bold text-[#141414]">{slot.nameBn}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Search & Contextual Section Filter Toolbar */}
       <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#dcd4ca] bg-white p-4 sm:flex-row sm:items-center">
-        <div className="skx-rail-scroll flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0">
-          {[
-            { key: "all", label: `সব (${toBnDigits(items.length)})` },
-            { key: "panjabi", label: "পাঞ্জাবি" },
-            { key: "emirati-thobe", label: "ইমিরাতি থোব" },
-            { key: "new-arrival", label: `New Arrival (${toBnDigits(newArrivalsCount)})` },
-            { key: "oos", label: `Out of Stock সাইজ আছে (${toBnDigits(oosVariantProductsCount)})` },
-          ].map((cat) => (
+        {filterMode === "all" ? (
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { key: "all", label: `All (${items.length})` },
+                { key: "panjabi", label: `Panjabi (${panjabiCount})` },
+                { key: "emirati-thobe", label: `Emirati Thobe (${thobeCount})` },
+              ] as const
+            ).map((cat) => (
+              <button
+                key={cat.key}
+                type="button"
+                onClick={() => setAllCategoryFilter(cat.key)}
+                className={`cursor-pointer rounded-full border px-3.5 py-1.5 font-[family-name:var(--font-head)] text-xs font-bold transition-colors ${
+                  allCategoryFilter === cat.key
+                    ? "border-[#161412] bg-[#161412] text-white"
+                    : "border-[#dcd4ca] bg-[#faf7f3] text-[#141414] hover:border-[var(--orange)]"
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        ) : filterMode === "oos" ? (
+          <div className="flex flex-wrap gap-2">
             <button
-              key={cat.key}
               type="button"
-              onClick={() => setFilterMode(cat.key)}
-              className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 font-[family-name:var(--font-head)] text-xs font-bold transition-colors ${
-                filterMode === cat.key
+              onClick={() => setZeroStockOnly(false)}
+              className={`cursor-pointer rounded-full border px-3.5 py-1.5 font-[family-name:var(--font-head)] text-xs font-bold transition-colors ${
+                !zeroStockOnly
                   ? "border-[#161412] bg-[#161412] text-white"
                   : "border-[#dcd4ca] bg-[#faf7f3] text-[#141414]"
               }`}
             >
-              {cat.label}
+              Low Stock &amp; Out of Stock (≤ 3 pcs)
             </button>
-          ))}
-        </div>
+            <button
+              type="button"
+              onClick={() => setZeroStockOnly(true)}
+              className={`cursor-pointer rounded-full border px-3.5 py-1.5 font-[family-name:var(--font-head)] text-xs font-bold transition-colors ${
+                zeroStockOnly
+                  ? "border-[#c4201c] bg-[#c4201c] text-white"
+                  : "border-[#dcd4ca] bg-[#faf7f3] text-[#141414]"
+              }`}
+            >
+              Zero Stock Only ({oosVariantProductsCount})
+            </button>
+          </div>
+        ) : (
+          <p className="text-xs font-semibold text-[#5b534e]">
+            Showing <strong className="text-[#141414]">{filteredProducts.length}</strong> curated item(s) on this dedicated page
+          </p>
+        )}
 
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full sm:w-72">
           <Search className="absolute top-2.5 left-3 h-4 w-4 text-[#5b534e]" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="পণ্যের নাম, রং বা স্লাগ..."
+            placeholder="Search name, color, or slug..."
             className="h-9 w-full rounded-lg border border-[#dcd4ca] bg-[#faf7f3] pr-3 pl-9 text-sm focus-visible:outline-2 focus-visible:outline-[var(--orange)]"
           />
         </div>
@@ -326,19 +631,22 @@ export function AdminProductsClient() {
           onSubmit={handleCreateProduct}
           className="grid gap-4 rounded-2xl border border-[#dcd4ca] bg-white p-5 sm:p-6"
         >
-          <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">নতুন পণ্য যোগ করুন</h2>
+          <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">
+            Create New Product
+          </h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <label className="grid gap-1 text-sm font-semibold">
-              নাম (বাংলা)
+              Display Title (Storefront)
               <input
                 required
                 value={newNameBn}
                 onChange={(e) => setNewNameBn(e.target.value)}
+                placeholder="e.g. অলিভ কটন পাঞ্জাবি"
                 className="rounded-lg border border-[#dcd4ca] px-3 py-2 font-normal"
               />
             </label>
             <label className="grid gap-1 text-sm font-semibold">
-              URL Slug (ইংরেজি)
+              URL Slug (English)
               <input
                 required
                 value={newSlug}
@@ -348,21 +656,21 @@ export function AdminProductsClient() {
               />
             </label>
             <label className="grid gap-1 text-sm font-semibold">
-              ক্যাটাগরি
+              Category
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as "panjabi" | "emirati-thobe")}
                 className="rounded-lg border border-[#dcd4ca] px-3 py-2 font-normal"
               >
-                <option value="panjabi">পাঞ্জাবি</option>
-                <option value="emirati-thobe">ইমিরাতি থোব</option>
+                <option value="panjabi">Signature Panjabi</option>
+                <option value="emirati-thobe">Emirati Thobe</option>
               </select>
             </label>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <label className="grid gap-1 text-sm font-semibold">
-              বিবরণ
+              Subtitle / Description
               <input
                 value={newDescBn}
                 onChange={(e) => setNewDescBn(e.target.value)}
@@ -370,7 +678,7 @@ export function AdminProductsClient() {
               />
             </label>
             <label className="grid gap-1 text-sm font-semibold">
-              রঙের ট্যাগ (কমা দিয়ে)
+              Color Tags (Comma-separated)
               <input
                 value={newColors}
                 onChange={(e) => setNewColors(e.target.value)}
@@ -379,7 +687,7 @@ export function AdminProductsClient() {
               />
             </label>
             <label className="grid gap-1 text-sm font-semibold">
-              দাম (টাকা)
+              Price (BDT)
               <input
                 type="number"
                 min={1}
@@ -393,7 +701,7 @@ export function AdminProductsClient() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="grid gap-1.5 text-sm font-semibold">
-              কার্ড ছবি URL বা আপলোড
+              Full Portrait Card Image URL or Upload
               <div className="flex gap-2">
                 <input
                   required
@@ -404,7 +712,7 @@ export function AdminProductsClient() {
                 />
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-[#faf7f3] px-3 py-2 text-xs">
                   <Upload className="h-3.5 w-3.5" />
-                  আপলোড
+                  {uploadingKey === "new-card" ? "Uploading..." : "Upload"}
                   <input
                     type="file"
                     accept="image/*"
@@ -412,7 +720,7 @@ export function AdminProductsClient() {
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
                       if (!f) return;
-                      const url = await uploadImage(f);
+                      const url = await uploadImage(f, "new-card");
                       if (url) setNewCardUrl(url);
                     }}
                   />
@@ -421,7 +729,7 @@ export function AdminProductsClient() {
             </div>
 
             <div className="grid gap-1.5 text-sm font-semibold">
-              বিস্তারিত ছবি URL বা আপলোড
+              Detail Photo URL or Upload
               <div className="flex gap-2">
                 <input
                   value={newFullUrl}
@@ -431,7 +739,7 @@ export function AdminProductsClient() {
                 />
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-[#faf7f3] px-3 py-2 text-xs">
                   <Upload className="h-3.5 w-3.5" />
-                  আপলোড
+                  {uploadingKey === "new-full" ? "Uploading..." : "Upload"}
                   <input
                     type="file"
                     accept="image/*"
@@ -439,7 +747,7 @@ export function AdminProductsClient() {
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
                       if (!f) return;
-                      const url = await uploadImage(f);
+                      const url = await uploadImage(f, "new-full");
                       if (url) setNewFullUrl(url);
                     }}
                   />
@@ -455,7 +763,7 @@ export function AdminProductsClient() {
                 checked={newIsNewArrival}
                 onChange={(e) => setNewIsNewArrival(e.target.checked)}
               />
-              New Arrival (/new-arrivals &amp; র‍্যাক)
+              New Arrival (/new-arrivals &amp; Hanger Rack)
             </label>
             <label className="flex cursor-pointer items-center gap-2">
               <input
@@ -463,7 +771,7 @@ export function AdminProductsClient() {
                 checked={newIsFeatured}
                 onChange={(e) => setNewIsFeatured(e.target.checked)}
               />
-              লুকবুক ফিচার্ড
+              Lookbook Featured
             </label>
             <label className="flex cursor-pointer items-center gap-2">
               <input
@@ -471,14 +779,14 @@ export function AdminProductsClient() {
                 checked={newShowInHero}
                 onChange={(e) => setNewShowInHero(e.target.checked)}
               />
-              হিরো ব্যানার স্লাইডার
+              Hero Banner Slider
             </label>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {PRODUCT_SIZES.map((sz) => (
               <label key={sz} className="grid gap-1 text-xs font-bold">
-                স্টক ({sz})
+                Stock ({sz})
                 <input
                   type="number"
                   min={0}
@@ -496,16 +804,20 @@ export function AdminProductsClient() {
             type="submit"
             className="w-fit cursor-pointer rounded-xl border-b-4 border-[var(--orange)] bg-[#161412] px-6 py-2.5 text-sm font-bold text-white"
           >
-            পণ্য সংরক্ষণ করুন
+            Create Product
           </button>
         </form>
       )}
 
       {loading ? (
-        <p className="text-sm text-[#4d4d4d]">লোড হচ্ছে...</p>
+        <div className="space-y-4">
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <div key={idx} className="h-44 animate-pulse rounded-2xl bg-white" />
+          ))}
+        </div>
       ) : filteredProducts.length === 0 ? (
         <div className="rounded-xl border border-[#dcd4ca] bg-white p-8 text-center text-sm text-[#5b534e]">
-          কোনো পণ্য পাওয়া যায়নি।
+          No matching products found in this view.
         </div>
       ) : (
         <div className="grid gap-4">
@@ -515,15 +827,15 @@ export function AdminProductsClient() {
             return (
               <div
                 key={product.id}
-                className="grid grid-cols-1 gap-4 rounded-2xl border border-[#dcd4ca] bg-white p-4 sm:p-5 md:grid-cols-[92px_1fr_auto]"
+                className="grid grid-cols-1 gap-4 rounded-2xl border border-[#dcd4ca] bg-white p-4 sm:p-5 md:grid-cols-[96px_1fr_auto]"
               >
                 <div className="space-y-2">
                   <Image
                     src={product.cardImageUrl || "/images/products/n1-card.webp"}
                     alt={product.nameBn}
-                    width={92}
-                    height={120}
-                    className="h-28 w-23 rounded-lg object-cover object-top"
+                    width={96}
+                    height={235}
+                    className="aspect-[535/1312] w-24 rounded-lg border border-[#ece6de] object-cover object-top"
                   />
                   <span
                     className={`block rounded-full px-2 py-0.5 text-center text-[10px] font-bold uppercase ${
@@ -532,7 +844,7 @@ export function AdminProductsClient() {
                         : "bg-[#e9f9ef] text-[#14532d]"
                     }`}
                   >
-                    {allOos ? "Out of Stock" : `${toBnDigits(totalStock)} পিস স্টক`}
+                    {allOos ? "Out of Stock" : `${totalStock} pcs`}
                   </span>
                 </div>
 
@@ -545,7 +857,7 @@ export function AdminProductsClient() {
                       className="w-full rounded-lg border border-[#dcd4ca] px-3 py-1.5 font-[family-name:var(--font-head)] text-base font-bold sm:w-auto"
                     />
                     <label className="flex items-center gap-1.5 text-sm font-semibold">
-                      দাম (৳):
+                      Price (৳):
                       <input
                         type="number"
                         min={1}
@@ -556,15 +868,16 @@ export function AdminProductsClient() {
                         className="w-24 rounded-lg border border-[#dcd4ca] px-2.5 py-1 text-sm"
                       />
                     </label>
-                    <span className="text-xs font-medium text-[#5b534e]">
-                      {product.categoryNameBn} · {formatBdtBn(product.price)}
+                    <span className="rounded bg-[#faf7f3] px-2 py-0.5 text-xs font-semibold text-[#5b534e]">
+                      {product.categorySlug === "emirati-thobe" ? "Emirati Thobe" : "Panjabi"} ·{" "}
+                      {formatBdtEn(product.price)}
                     </span>
                     <Link
                       href={`/products/${product.slug}`}
                       target="_blank"
                       className="inline-flex items-center gap-1 text-xs font-bold text-[#9c4c00] hover:underline"
                     >
-                      লাইভ দেখুন <ExternalLink className="h-3 w-3" />
+                      Live View <ExternalLink className="h-3 w-3" />
                     </Link>
                   </div>
 
@@ -575,7 +888,7 @@ export function AdminProductsClient() {
                       onChange={(e) =>
                         updateLocalProduct(product.id, { descriptionBn: e.target.value })
                       }
-                      placeholder="পণ্যের বিবরণ (বাংলা)..."
+                      placeholder="Short storefront subtitle..."
                       className="rounded-lg border border-[#dcd4ca] bg-[#faf7f3] px-3 py-1.5 text-xs"
                     />
                     <input
@@ -588,7 +901,7 @@ export function AdminProductsClient() {
                             .filter(Boolean),
                         })
                       }
-                      placeholder="রঙের ট্যাগ (কমা দিয়ে যেমন: ব্ল্যাক, গ্রে)"
+                      placeholder="Color tags (comma-separated)"
                       className="rounded-lg border border-[#dcd4ca] bg-[#faf7f3] px-3 py-1.5 text-xs"
                     />
                   </div>
@@ -603,7 +916,7 @@ export function AdminProductsClient() {
                           updateLocalProduct(product.id, { isActive: e.target.checked })
                         }
                       />
-                      স্টোরে সক্রিয়
+                      Active on Store
                     </label>
                     <label className="flex cursor-pointer items-center gap-1.5 text-[#9c4c00]">
                       <input
@@ -624,7 +937,7 @@ export function AdminProductsClient() {
                           updateLocalProduct(product.id, { isFeatured: e.target.checked })
                         }
                       />
-                      লুকবুক ফিচার্ড
+                      Lookbook Featured
                     </label>
                     <label className="flex cursor-pointer items-center gap-1.5">
                       <input
@@ -634,15 +947,15 @@ export function AdminProductsClient() {
                           updateLocalProduct(product.id, { showInHero: e.target.checked })
                         }
                       />
-                      হিরো স্লাইডার
+                      Hero Slider
                     </label>
                   </div>
 
-                  {/* Per-Size Stock Matrix with instant Out of Stock badges */}
+                  {/* Per-Size Stock Matrix */}
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-[#5b534e]">
-                        সাইজ অনুযায়ী স্টক (০ রাখলেই ওয়েবসাইটে Out of Stock দেখাবে):
+                        Stock by Size (0 shows as Out of Stock on Storefront):
                       </span>
                       <div className="flex gap-2">
                         <button
@@ -650,14 +963,21 @@ export function AdminProductsClient() {
                           onClick={() => setAllSizesStock(product.id, 0)}
                           className="cursor-pointer rounded border border-[#c62828]/35 bg-[#fdecec] px-2 py-0.5 text-[11px] font-bold text-[#c62828] hover:bg-[#c62828] hover:text-white"
                         >
-                          সব ০ করুন (OOS)
+                          All 0 (OOS)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAllSizesStock(product.id, 5)}
+                          className="cursor-pointer rounded border border-[#dcd4ca] bg-white px-2 py-0.5 text-[11px] font-bold text-[#141414] hover:border-[var(--orange)]"
+                        >
+                          All 5
                         </button>
                         <button
                           type="button"
                           onClick={() => setAllSizesStock(product.id, 10)}
                           className="cursor-pointer rounded border border-[#15803d]/35 bg-[#e9f9ef] px-2 py-0.5 text-[11px] font-bold text-[#14532d] hover:bg-[#15803d] hover:text-white"
                         >
-                          সব ১০ করুন
+                          All 10
                         </button>
                       </div>
                     </div>
@@ -685,7 +1005,7 @@ export function AdminProductsClient() {
                                   Out of Stock
                                 </span>
                               ) : stock <= 3 ? (
-                                <span className="text-[10px] font-bold text-[#9c4c00]">কম স্টক</span>
+                                <span className="text-[10px] font-bold text-[#9c4c00]">Low</span>
                               ) : null}
                             </div>
                             <input
@@ -707,38 +1027,64 @@ export function AdminProductsClient() {
                     </div>
                   </div>
 
-                  {/* Image Uploads */}
-                  <div className="flex flex-wrap gap-3 text-xs">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#dcd4ca] px-2.5 py-1.5 hover:border-[var(--orange)]">
-                      <Upload className="h-3.5 w-3.5" />
-                      কার্ড ছবি বদলান
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          const url = await uploadImage(f);
-                          if (url) updateLocalProduct(product.id, { cardImageUrl: url });
-                        }}
-                      />
-                    </label>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#dcd4ca] px-2.5 py-1.5 hover:border-[var(--orange)]">
-                      <Upload className="h-3.5 w-3.5" />
-                      বিস্তারিত ছবি বদলান
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          const url = await uploadImage(f);
-                          if (url) updateLocalProduct(product.id, { fullImageUrl: url });
-                        }}
-                      />
-                    </label>
+                  {/* Image URLs & Cloudflare R2 / Local Uploads */}
+                  <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#ece6de] bg-[#faf7f3] p-3 text-xs sm:grid-cols-2">
+                    <div className="grid gap-1">
+                      <span className="font-bold text-[#5b534e]">Card Image URL (R2 or /images)</span>
+                      <div className="flex gap-1.5">
+                        <input
+                          value={product.cardImageUrl}
+                          onChange={(e) =>
+                            updateLocalProduct(product.id, { cardImageUrl: e.target.value })
+                          }
+                          placeholder="https://cdn.skaymax.com/... or /images/..."
+                          className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-mono text-[11px]"
+                        />
+                        <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-bold hover:border-[var(--orange)]">
+                          <Upload className="h-3.5 w-3.5 text-[var(--orange)]" />
+                          {uploadingKey === `${product.id}:card` ? "..." : "Upload"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const url = await uploadImage(f, `${product.id}:card`);
+                              if (url) updateLocalProduct(product.id, { cardImageUrl: url });
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                    <div className="grid gap-1">
+                      <span className="font-bold text-[#5b534e]">Detail Image URL (R2 or /images)</span>
+                      <div className="flex gap-1.5">
+                        <input
+                          value={product.fullImageUrl}
+                          onChange={(e) =>
+                            updateLocalProduct(product.id, { fullImageUrl: e.target.value })
+                          }
+                          placeholder="https://cdn.skaymax.com/... or /images/..."
+                          className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-mono text-[11px]"
+                        />
+                        <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-bold hover:border-[var(--orange)]">
+                          <Upload className="h-3.5 w-3.5 text-[var(--orange)]" />
+                          {uploadingKey === `${product.id}:full` ? "..." : "Upload"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const url = await uploadImage(f, `${product.id}:full`);
+                              if (url) updateLocalProduct(product.id, { fullImageUrl: url });
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -750,7 +1096,7 @@ export function AdminProductsClient() {
                     className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-b-4 border-[var(--orange)] bg-[#161412] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--red)] disabled:opacity-50 md:w-auto"
                   >
                     <Save className="h-4 w-4 text-[var(--orange)]" />
-                    {savingId === product.id ? "সেভ হচ্ছে..." : "সেভ করুন"}
+                    {savingId === product.id ? "Saving..." : "Save"}
                   </button>
                 </div>
               </div>

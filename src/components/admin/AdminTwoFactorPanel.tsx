@@ -32,14 +32,14 @@ export function AdminTwoFactorPanel({
     try {
       const res = await authClient.twoFactor.enable({ password });
       if (res.error) {
-        setError(res.error.message ?? "2FA সেটআপ শুরু করা যায়নি।");
+        setError(res.error.message ?? "Unable to initialize 2FA setup.");
         return;
       }
       const data = res.data as { totpURI?: string; backupCodes?: string[] } | null;
       setTotpUri(data?.totpURI ?? null);
       setBackupCodes(data?.backupCodes ?? []);
     } catch {
-      setError("2FA সেটআপ ব্যর্থ হয়েছে।");
+      setError("Failed to start 2FA setup.");
     } finally {
       setLoading(false);
     }
@@ -52,14 +52,14 @@ export function AdminTwoFactorPanel({
     try {
       const res = await authClient.twoFactor.verifyTotp({ code: verifyCode.trim() });
       if (res.error) {
-        setError(res.error.message ?? "কোডটি সঠিক নয়।");
+        setError(res.error.message ?? "Invalid authenticator code.");
         return;
       }
-      setMessage("অ্যাডমিন 2FA সফলভাবে চালু হয়েছে!");
+      setMessage("Admin 2FA enabled successfully.");
       setTotpUri(null);
       router.refresh();
     } catch {
-      setError("কোড যাচাই করা যায়নি।");
+      setError("Unable to verify authenticator code.");
     } finally {
       setLoading(false);
     }
@@ -69,7 +69,7 @@ export function AdminTwoFactorPanel({
     return (
       <div className="flex items-center gap-3 rounded-xl border border-[#15803d]/30 bg-[#e9f9ef] px-4 py-3 text-sm font-medium text-[#14532d]">
         <ShieldCheck className="h-5 w-5 flex-none" />
-        <span>অ্যাডমিন 2FA সক্রিয় আছে।</span>
+        <span>Admin Two-Factor Authentication (2FA) is active.</span>
       </div>
     );
   }
@@ -80,10 +80,10 @@ export function AdminTwoFactorPanel({
         <ShieldAlert className="mt-0.5 h-6 w-6 flex-none text-[var(--orange)]" />
         <div className="flex-1">
           <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">
-            অ্যাডমিন 2FA (Two-Factor Authentication) চালু করুন
+            Enable Admin Two-Factor Authentication (2FA)
           </h2>
           <p className="mt-1 text-sm text-[#4d4d4d]">
-            নিরাপত্তার জন্য অ্যাডমিন অ্যাকাউন্টে TOTP 2FA সক্রিয় করা আবশ্যক।
+            Protect this administrator account by activating TOTP 2FA.
           </p>
 
           {!totpUri ? (
@@ -93,7 +93,7 @@ export function AdminTwoFactorPanel({
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="আপনার বর্তমান পাসওয়ার্ড"
+                placeholder="Your current password"
                 className="rounded-lg border border-[#dcdcd8] bg-[#f4f4f2] px-3.5 py-2 text-sm"
               />
               <button
@@ -101,17 +101,17 @@ export function AdminTwoFactorPanel({
                 disabled={loading}
                 className="cursor-pointer rounded-lg bg-[#141414] px-4 py-2 text-sm font-bold text-white hover:bg-[var(--red)] disabled:opacity-60"
               >
-                {loading ? "তৈরি হচ্ছে..." : "2FA সেটআপ শুরু করুন"}
+                {loading ? "Generating..." : "Enable 2FA Setup"}
               </button>
             </form>
           ) : (
             <div className="mt-4 space-y-4">
               <div className="rounded-lg bg-[#f4f4f2] p-3 text-xs">
-                <p className="font-bold">Authenticator অ্যাপে যোগ করার URI:</p>
+                <p className="font-bold">Authenticator Setup URI:</p>
                 <code className="mt-1 block break-all text-[#141414]">{totpUri}</code>
                 {backupCodes.length > 0 && (
                   <div className="mt-3">
-                    <p className="font-bold">ব্যাকআপ কোড (নিরাপদ স্থানে সংরক্ষণ করুন):</p>
+                    <p className="font-bold">Backup Recovery Codes (save safely):</p>
                     <p className="mt-1 font-mono">{backupCodes.join("  ")}</p>
                   </div>
                 )}
@@ -125,7 +125,7 @@ export function AdminTwoFactorPanel({
                   required
                   value={verifyCode}
                   onChange={(e) => setVerifyCode(e.target.value)}
-                  placeholder="৬-অঙ্কের কোড"
+                  placeholder="6-digit code"
                   className="rounded-lg border border-[#dcdcd8] bg-[#f4f4f2] px-3.5 py-2 text-sm"
                 />
                 <button
@@ -133,7 +133,7 @@ export function AdminTwoFactorPanel({
                   disabled={loading}
                   className="cursor-pointer rounded-lg bg-[#141414] px-4 py-2 text-sm font-bold text-white hover:bg-[var(--red)]"
                 >
-                  কোড যাচাই ও সক্রিয় করুন
+                  Verify &amp; Activate
                 </button>
               </form>
             </div>

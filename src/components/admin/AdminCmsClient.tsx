@@ -22,13 +22,13 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
         const json = (await res.json()) as { cms?: StorefrontCmsConfig; error?: string };
         if (!active) return;
         if (!res.ok || !json.cms) {
-          setErr(json.error ?? "ওয়েবসাইট কনটেন্ট লোড করা যায়নি।");
+          setErr(json.error ?? "Failed to load website CMS content.");
           return;
         }
         setCms(json.cms);
       })
       .catch(() => {
-        if (active) setErr("নেটওয়ার্ক সমস্যা।");
+        if (active) setErr("Network error while loading CMS content.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -56,13 +56,13 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
         error?: string;
       };
       if (!res.ok) {
-        setErr(json.error ?? "সংরক্ষণ করা যায়নি।");
+        setErr(json.error ?? "Failed to save CMS changes.");
         return;
       }
       if (json.cms) setCms(json.cms);
-      setMsg(json.message ?? "ডাটাবেজে সংরক্ষিত হয়েছে!");
+      setMsg(json.message ?? "Saved website content to PostgreSQL!");
     } catch {
-      setErr("নেটওয়ার্ক সমস্যা।");
+      setErr("Network error while saving CMS.");
     } finally {
       setSaving(false);
     }
@@ -76,11 +76,14 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
     <form onSubmit={handleSave} className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
+          <p className="font-[family-name:var(--font-head)] text-[11px] font-bold tracking-[0.2em] text-[#9c4c00] uppercase">
+            Live Content Editor
+          </p>
           <h1 className="font-[family-name:var(--font-head)] text-2xl font-bold">
-            ওয়েবসাইট কনটেন্ট ম্যানেজমেন্ট (Database CMS)
+            Website Content Management (Database CMS)
           </h1>
           <p className="text-sm text-[#5b534e]">
-            About Us, Brand Pillars, Hero, Hanger Rack, FAQ, ফোন ও ঠিকানা — সবকিছু এখান থেকেই সরাসরি পরিবর্তন করুন (ডাটাবেজে সেভ হয়)।
+            Update About Us, Brand Pillars, Hero, Hanger Rack, FAQ, Phone &amp; Address directly from PostgreSQL.
           </p>
         </div>
 
@@ -91,7 +94,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-b-4 border-[var(--orange)] bg-[#161412] px-5 py-2.5 font-[family-name:var(--font-head)] text-sm font-bold text-white hover:bg-[var(--red)] disabled:opacity-60 sm:w-auto"
           >
             <Save className="h-4 w-4 text-[var(--orange)]" />
-            {saving ? "সেভ হচ্ছে..." : "সব পরিবর্তন সেভ করুন"}
+            {saving ? "Saving..." : "Save All Changes"}
           </button>
         )}
       </div>
@@ -110,11 +113,11 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
       {/* 1. Brand, Contact & Header */}
       <section className="space-y-4 rounded-2xl border border-[#dcd4ca] bg-white p-5 sm:p-6">
         <h2 className="border-b border-[#ece6de] pb-2 font-[family-name:var(--font-head)] text-lg font-bold">
-          ১. ব্র্যান্ড, যোগাযোগ ও ডেলিভারি তথ্য
+          1. Brand, Contact &amp; Delivery Information
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="grid gap-1 text-xs font-semibold">
-            ব্র্যান্ড নাম
+            Brand Name
             <input
               required
               value={cms.brandName}
@@ -123,7 +126,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            হটলাইন নম্বর (ডিসপ্লে)
+            Hotline Display Number
             <input
               required
               value={cms.phoneDisplay}
@@ -132,7 +135,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            WhatsApp নম্বর (880 সহ)
+            WhatsApp Number (with 880)
             <input
               required
               value={cms.whatsappNumber}
@@ -141,7 +144,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            ঠিকানা (বাংলা)
+            Address (Storefront Bangla)
             <input
               required
               value={cms.addressBn}
@@ -150,7 +153,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            ঠিকানা (ইংরেজি - ফুটার)
+            Address (Footer English)
             <input
               required
               value={cms.addressEn}
@@ -159,7 +162,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            টপ অ্যানাউন্সমেন্ট বার
+            Announcement Banner Copy
             <input
               required
               value={cms.topAnnouncementText}
@@ -168,7 +171,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            ঢাকায় ডেলিভারি সময়
+            Inside Dhaka ETA
             <input
               required
               value={cms.deliveryEtaDhakaBn}
@@ -177,7 +180,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            ঢাকার বাইরে ডেলিভারি সময়
+            Outside Dhaka ETA
             <input
               required
               value={cms.deliveryEtaOutsideBn}
@@ -186,7 +189,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            সাইজ বদলের সময়সীমা (দিন)
+            Size Exchange Window (Days)
             <input
               type="number"
               min={1}
@@ -203,11 +206,11 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
       {/* 2. About Us & Brand Pillars */}
       <section className="space-y-4 rounded-2xl border border-[#dcd4ca] bg-white p-5 sm:p-6">
         <h2 className="border-b border-[#ece6de] pb-2 font-[family-name:var(--font-head)] text-lg font-bold">
-          ২. আমাদের সম্পর্কে (About Us) ও ব্র্যান্ড পিলারসমূহ
+          2. About Us Page &amp; Brand Pillars
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-xs font-semibold">
-            কিকার (ইংরেজি/ট্যাগ)
+            Section Kicker
             <input
               required
               value={cms.aboutKicker}
@@ -216,7 +219,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            হিরো শিরোনাম (হাইলাইট অংশ)
+            Hero Headline Highlight
             <input
               required
               value={cms.aboutHeroHeadlineAccent}
@@ -225,7 +228,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            হিরো শিরোনাম (শুরুর অংশ)
+            Hero Headline Lead
             <input
               required
               value={cms.aboutHeroHeadlineLead}
@@ -234,7 +237,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            হিরো শিরোনাম (শেষ অংশ)
+            Hero Headline Tail
             <input
               value={cms.aboutHeroHeadlineTail}
               onChange={(e) => setCms({ ...cms, aboutHeroHeadlineTail: e.target.value })}
@@ -244,7 +247,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
         </div>
 
         <label className="grid gap-1 text-xs font-semibold">
-          About Hero বিবরণ
+          About Hero Description
           <textarea
             rows={2}
             required
@@ -256,7 +259,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-xs font-semibold">
-            স্টোরি শিরোনাম
+            Story Section Title
             <input
               required
               value={cms.aboutStoryTitle}
@@ -265,7 +268,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            পিলার সেকশন শিরোনাম
+            Pillars Section Title
             <input
               required
               value={cms.aboutPillarsTitle}
@@ -274,7 +277,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            স্টোরি অনুচ্ছেদ ১
+            Story Paragraph 1
             <textarea
               rows={3}
               required
@@ -284,7 +287,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            স্টোরি অনুচ্ছেদ ২
+            Story Paragraph 2
             <textarea
               rows={3}
               required
@@ -299,7 +302,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold text-[#5b534e] uppercase">
-              ব্র্যান্ড পিলারসমূহ ({cms.brandPillars.length})
+              Brand Pillars ({cms.brandPillars.length})
             </h3>
             {cms.brandPillars.length < 8 && (
               <button
@@ -309,13 +312,13 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
                     ...cms,
                     brandPillars: [
                       ...cms.brandPillars,
-                      { num: `০${cms.brandPillars.length + 1}`, title: "", body: "" },
+                      { num: `0${cms.brandPillars.length + 1}`, title: "", body: "" },
                     ],
                   })
                 }
                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] px-2.5 py-1 text-xs font-bold hover:border-[var(--orange)]"
               >
-                <Plus className="h-3.5 w-3.5" /> পিলার যোগ
+                <Plus className="h-3.5 w-3.5" /> Add Pillar
               </button>
             )}
           </div>
@@ -382,11 +385,11 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
       {/* 3. Hero Banner & Hanger Rack Copy */}
       <section className="space-y-4 rounded-2xl border border-[#dcd4ca] bg-white p-5 sm:p-6">
         <h2 className="border-b border-[#ece6de] pb-2 font-[family-name:var(--font-head)] text-lg font-bold">
-          ৩. হোমপেজ হিরো, হ্যাঙ্গার রেইল ও ফুটার
+          3. Homepage Hero, Hanger Rack &amp; Footer
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="grid gap-1 text-xs font-semibold">
-            হিরো শিরোনাম লাইন ১
+            Hero Headline Line 1
             <input
               required
               value={cms.heroHeadlineLine1}
@@ -395,7 +398,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            হিরো শিরোনাম লাইন ২
+            Hero Headline Line 2
             <input
               required
               value={cms.heroHeadlineLine2}
@@ -404,7 +407,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            হিরো বাটন লেখা
+            Hero Primary Button Label
             <input
               required
               value={cms.heroPrimaryCtaLabel}
@@ -413,7 +416,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold">
-            হ্যাঙ্গার সেকশন শিরোনাম
+            Hanger Section Title
             <input
               required
               value={cms.hangerTitle}
@@ -422,7 +425,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
-            হিরো সাব-টাইটেল
+            Hero Subtitle Copy
             <input
               required
               value={cms.heroSubcopy}
@@ -433,7 +436,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
         </div>
 
         <label className="grid gap-1 text-xs font-semibold">
-          স্ক্রলিং মার্কি লাইন (প্রতি লাইনে একটি)
+          Scrolling Marquee Lines (one per line)
           <textarea
             rows={4}
             value={cms.marqueeItems.join("\n")}
@@ -451,7 +454,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
         </label>
 
         <label className="grid gap-1 text-xs font-semibold">
-          ফুটার বর্ণনা
+          Footer Brand Description
           <textarea
             rows={2}
             required
@@ -466,7 +469,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
       <section className="space-y-4 rounded-2xl border border-[#dcd4ca] bg-white p-5 sm:p-6">
         <div className="flex items-center justify-between border-b border-[#ece6de] pb-2">
           <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">
-            ৪. সচরাচর জিজ্ঞাসা (FAQ)
+            4. Frequently Asked Questions (FAQ)
           </h2>
           {cms.faqItems.length < 12 && (
             <button
@@ -479,7 +482,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
               }
               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#dcd4ca] px-2.5 py-1 text-xs font-bold hover:border-[var(--orange)]"
             >
-              <Plus className="h-3.5 w-3.5" /> FAQ যোগ
+              <Plus className="h-3.5 w-3.5" /> Add FAQ
             </button>
           )}
         </div>
@@ -499,7 +502,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
                     next[idx] = { ...next[idx], q: e.target.value };
                     setCms({ ...cms, faqItems: next });
                   }}
-                  placeholder="প্রশ্ন..."
+                  placeholder="Question..."
                   className="flex-1 rounded border border-[#dcd4ca] bg-white px-3 py-1.5 text-sm font-semibold"
                 />
                 {cms.faqItems.length > 1 && (
@@ -526,7 +529,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
                   next[idx] = { ...next[idx], a: e.target.value };
                   setCms({ ...cms, faqItems: next });
                 }}
-                placeholder="উত্তর..."
+                placeholder="Answer..."
                 className="w-full rounded border border-[#dcd4ca] bg-white px-3 py-1.5 text-xs"
               />
             </div>
@@ -542,7 +545,7 @@ export function AdminCmsClient({ isAdmin }: AdminCmsClientProps) {
             className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-b-4 border-[var(--orange)] bg-[#161412] px-6 py-3 font-[family-name:var(--font-head)] text-sm font-bold text-white hover:bg-[var(--red)] disabled:opacity-60 sm:w-auto"
           >
             <Save className="h-4 w-4 text-[var(--orange)]" />
-            {saving ? "সেভ হচ্ছে..." : "সব পরিবর্তন সেভ করুন"}
+            {saving ? "Saving..." : "Save All Changes"}
           </button>
         </div>
       )}
