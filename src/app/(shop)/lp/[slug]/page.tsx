@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { LandingPageView } from "@/components/shop/LandingPageView";
 import { getProductsByIds } from "@/features/catalog/queries";
@@ -12,6 +13,7 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   try {
     const page = await getLandingPageBySlug(slug);
@@ -33,7 +35,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
-export default async function PublicLandingPage({ params }: PageProps) {
+function LandingPageSkeleton() {
+  return (
+    <div
+      aria-hidden
+      className="mx-auto min-h-[70vh] w-full max-w-6xl animate-pulse bg-[#ece3d8]"
+    />
+  );
+}
+
+async function LandingPageContent({ params }: PageProps) {
   await connection();
   const { slug } = await params;
   let page;
@@ -50,4 +61,12 @@ export default async function PublicLandingPage({ params }: PageProps) {
   ]);
 
   return <LandingPageView page={page} products={products} cms={cms} />;
+}
+
+export default function PublicLandingPage(props: PageProps) {
+  return (
+    <Suspense fallback={<LandingPageSkeleton />}>
+      <LandingPageContent params={props.params} />
+    </Suspense>
+  );
 }
