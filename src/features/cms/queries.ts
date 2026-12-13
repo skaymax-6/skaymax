@@ -11,9 +11,8 @@ import {
 } from "./schema";
 
 export const STOREFRONT_CMS_KEY = "storefront";
-const CMS_MEMORY_TTL_MS = 120_000;
-let cmsMemoryCache: { data: StorefrontCmsConfig; expiresAt: number } | null = null;
-let lastCmsWarnAt = 0;
+let cmsMemoryCache: StorefrontCmsConfig | null = null;
+let cmsDbWarnedOnce = false;
 
 function withFastRedisTimeout<T>(promise: Promise<T>, ms = 350): Promise<T | null> {
   return Promise.race([
@@ -42,8 +41,8 @@ export async function invalidateStorefrontCmsCache(): Promise<void> {
  * Auto-seeds the initial row on first access if empty so live databases never show missing content.
  */
 async function loadStorefrontCmsUncached(): Promise<StorefrontCmsConfig> {
-  if (cmsMemoryCache && Date.now() < cmsMemoryCache.expiresAt) {
-    return cmsMemoryCache.data;
+  if (cmsMemoryCache) {
+    return cmsMemoryCache;
   }
 
   try {
@@ -51,7 +50,7 @@ async function loadStorefrontCmsUncached(): Promise<StorefrontCmsConfig> {
     if (cached) {
       const parsed = storefrontCmsSchema.safeParse(JSON.parse(cached));
       if (parsed.success) {
-        cmsMemoryCache = { data: parsed.data, expiresAt: Date.now() + CMS_MEMORY_TTL_MS };
+        cmsMemoryCache = parsed.data;
         return parsed.data;
       }
     }
@@ -75,10 +74,7 @@ async function loadStorefrontCmsUncached(): Promise<StorefrontCmsConfig> {
         })
         .onConflictDoNothing();
 
-      cmsMemoryCache = {
-        data: INITIAL_STOREFRONT_CMS_SEED,
-        expiresAt: Date.now() + CMS_MEMORY_TTL_MS,
-      };
+      cmsMemoryCache = INITIAL_STOREFRONT_CMS_SEED;
       void withFastRedisTimeout(
         getRedis().set(
           cmsCacheKey(),
@@ -97,7 +93,7 @@ async function loadStorefrontCmsUncached(): Promise<StorefrontCmsConfig> {
     });
     const config = merged.success ? merged.data : INITIAL_STOREFRONT_CMS_SEED;
 
-    cmsMemoryCache = { data: config, expiresAt: Date.now() + CMS_MEMORY_TTL_MS };
+    cmsMemoryCache = config;
     void withFastRedisTimeout(
       getRedis().set(cmsCacheKey(), JSON.stringify(config), "EX", 300),
       400
@@ -105,9 +101,8 @@ async function loadStorefrontCmsUncached(): Promise<StorefrontCmsConfig> {
 
     return config;
   } catch (err) {
-    const now = Date.now();
-    if (!lastCmsWarnAt || now - lastCmsWarnAt > 30_000) {
-      lastCmsWarnAt = now;
+    if (!cmsDbWarnedOnce) {
+      cmsDbWarnedOnce = true;
       console.warn("[CMS] Database unavailable, using seed fallback:", formatDbUnavailableMessage(err));
     }
     return INITIAL_STOREFRONT_CMS_SEED;

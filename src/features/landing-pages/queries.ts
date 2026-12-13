@@ -54,8 +54,7 @@ export async function listLandingPages(): Promise<LandingPageRecord[]> {
   return rows.map(hydrate);
 }
 
-const LP_MEMORY_TTL_MS = 120_000;
-const lpMemoryCache = new Map<string, { data: LandingPageRecord; expiresAt: number }>();
+const lpMemoryCache = new Map<string, LandingPageRecord>();
 
 export function invalidateLandingPagePublicCache(slug?: string): void {
   if (slug) lpMemoryCache.delete(slug);
@@ -69,9 +68,7 @@ export async function getLandingPageBySlug(
   const includeDraft = Boolean(opts?.includeDraft);
   if (!includeDraft) {
     const hit = lpMemoryCache.get(slug);
-    if (hit && Date.now() < hit.expiresAt) {
-      return hit.data;
-    }
+    if (hit) return hit;
   }
 
   const [row] = await db.select().from(landingPages).where(eq(landingPages.slug, slug)).limit(1);
@@ -79,7 +76,7 @@ export async function getLandingPageBySlug(
   if (!includeDraft && row.status !== "published") return null;
   const record = hydrate(row);
   if (!includeDraft) {
-    lpMemoryCache.set(slug, { data: record, expiresAt: Date.now() + LP_MEMORY_TTL_MS });
+    lpMemoryCache.set(slug, record);
   }
   return record;
 }

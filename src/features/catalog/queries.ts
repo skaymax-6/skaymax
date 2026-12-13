@@ -226,12 +226,11 @@ export async function invalidateProductCache(slug?: string): Promise<void> {
 }
 
 type HydratedCatalogEntry = CatalogProductDto & { searchKeywords: string };
-const CATALOG_MEMORY_TTL_MS = 120_000;
-let catalogMemoryCache: { data: HydratedCatalogEntry[]; expiresAt: number } | null = null;
+let catalogMemoryCache: HydratedCatalogEntry[] | null = null;
 
 async function loadHydratedCatalogListUncached(): Promise<HydratedCatalogEntry[]> {
-  if (catalogMemoryCache && Date.now() < catalogMemoryCache.expiresAt) {
-    return catalogMemoryCache.data;
+  if (catalogMemoryCache) {
+    return catalogMemoryCache;
   }
 
   try {
@@ -240,7 +239,7 @@ async function loadHydratedCatalogListUncached(): Promise<HydratedCatalogEntry[]
     if (raw) {
       const parsed = JSON.parse(raw) as HydratedCatalogEntry[];
       if (Array.isArray(parsed)) {
-        catalogMemoryCache = { data: parsed, expiresAt: Date.now() + CATALOG_MEMORY_TTL_MS };
+        catalogMemoryCache = parsed;
         return parsed;
       }
     }
@@ -270,7 +269,7 @@ async function loadHydratedCatalogListUncached(): Promise<HydratedCatalogEntry[]
     .orderBy(asc(products.createdAt));
 
   if (rows.length === 0) {
-    catalogMemoryCache = { data: [], expiresAt: Date.now() + CATALOG_MEMORY_TTL_MS };
+    catalogMemoryCache = [];
     return [];
   }
 
@@ -339,7 +338,7 @@ async function loadHydratedCatalogListUncached(): Promise<HydratedCatalogEntry[]
     };
   });
 
-  catalogMemoryCache = { data: hydrated, expiresAt: Date.now() + CATALOG_MEMORY_TTL_MS };
+  catalogMemoryCache = hydrated;
   try {
     const redis = getRedis();
     void withFastRedisTimeout(

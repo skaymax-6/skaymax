@@ -15,6 +15,7 @@ async function ShopHeaderFromDb() {
 }
 
 async function ShopFooterAndSupportFromDb() {
+  await connection();
   const cms = await getStorefrontCms();
   return (
     <>
