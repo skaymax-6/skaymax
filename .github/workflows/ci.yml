@@ -43,6 +43,10 @@ jobs:
       ENABLE_PHONE_OTP: "false"
       SMS_PROVIDER: console
       RUN_DB_TESTS: "1"
+      DELIVERY_FEE_DHAKA: "120"
+      DELIVERY_FEE_OUTSIDE: "120"
+      ADMIN_EMAIL: admin@skaymax.local
+      ADMIN_PASSWORD: SkayMax!Admin2026
 
     steps:
       - uses: actions/checkout@v4
@@ -57,5 +61,8 @@ jobs:
       - run: npm run lint
       - run: npm run db:migrate
       - run: npm run db:seed
+      - run: npm run db:seed-admin
       - run: npm run test:run
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

@@ -1,10 +1,14 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { PRODUCT_SIZES } from "@/lib/config/business";
 import { authErrorResponse, requireStaffOrAdmin } from "@/features/auth/server";
+import {
+  buildProductImageRows,
+  uniqueUrlsPreserveOrder,
+} from "@/features/catalog/image-order";
 import { invalidateProductCache } from "@/features/catalog/queries";
-import { db, productImages, products, stockAlerts, variants } from "@/server/db";
+import { db, orderItems, productImages, products, stockAlerts, variants } from "@/server/db";
 import { getNotificationQueue } from "@/server/queue";
 
 const patchProductSchema = z.object({
@@ -20,6 +24,7 @@ const patchProductSchema = z.object({
   cardImageUrl: z.string().trim().min(1).optional(),
   fullImageUrl: z.string().trim().min(1).optional(),
   galleryImages: z.array(z.string().trim().min(1)).max(20).optional(),
+  detailGalleryOrder: z.array(z.string().trim().min(1)).max(25).optional(),
   variants: z
     .array(
       z.object({
@@ -90,72 +95,103 @@ export async function PATCH(
         .where(eq(products.id, id))
         .returning();
 
-      if (data.fullImageUrl) {
-        const [fullRow] = await tx
-          .select({ id: productImages.id })
-          .from(productImages)
-          .where(and(eq(productImages.productId, id), eq(productImages.kind, "full")))
-          .limit(1);
-        if (fullRow) {
-          await tx
-            .update(productImages)
-            .set({ url: data.fullImageUrl })
-            .where(eq(productImages.id, fullRow.id));
-        } else {
-          await tx.insert(productImages).values({
-            productId: id,
-            url: data.fullImageUrl,
-            altBn: `${row.nameBn} বিস্তারিত`,
-            kind: "full",
-            position: 0,
-          });
-        }
-      }
+      const existingImages = await tx
+        .select()
+        .from(productImages)
+        .where(eq(productImages.productId, id))
+        .orderBy(asc(productImages.position));
 
-      if (data.cardImageUrl) {
-        const [cardRow] = await tx
-          .select({ id: productImages.id })
-          .from(productImages)
-          .where(and(eq(productImages.productId, id), eq(productImages.kind, "card")))
-          .limit(1);
-        if (cardRow) {
-          await tx
-            .update(productImages)
-            .set({ url: data.cardImageUrl })
-            .where(eq(productImages.id, cardRow.id));
-        } else {
-          await tx.insert(productImages).values({
-            productId: id,
-            url: data.cardImageUrl,
-            altBn: row.nameBn,
-            kind: "card",
-            position: 1,
-          });
-        }
-      }
+      const resolvedCardUrl =
+        data.cardImageUrl ??
+        existingImages.find((i) => i.kind === "card")?.url ??
+        existingImages[0]?.url ??
+        "";
+      const resolvedFullUrl =
+        data.fullImageUrl ??
+        existingImages.find((i) => i.kind === "full")?.url ??
+        resolvedCardUrl;
 
-      if (data.galleryImages !== undefined) {
-        await tx
-          .delete(productImages)
-          .where(and(eq(productImages.productId, id), eq(productImages.kind, "gallery")));
-
-        const uniqueGallery = Array.from(
-          new Set(
-            data.galleryImages.filter(
-              (url) => url !== data.cardImageUrl && url !== data.fullImageUrl
-            )
-          )
+      if (data.detailGalleryOrder) {
+        const detailOrder = uniqueUrlsPreserveOrder(data.detailGalleryOrder);
+        await tx.delete(productImages).where(eq(productImages.productId, id));
+        const imageRows = buildProductImageRows(
+          id,
+          detailOrder,
+          resolvedCardUrl,
+          resolvedFullUrl,
+          row.nameBn
         );
-        if (uniqueGallery.length > 0) {
-          await tx.insert(productImages).values(
-            uniqueGallery.map((url, idx) => ({
+        if (imageRows.length > 0) {
+          await tx.insert(productImages).values(imageRows);
+        }
+      } else {
+        if (data.fullImageUrl) {
+          const [fullRow] = await tx
+            .select({ id: productImages.id })
+            .from(productImages)
+            .where(and(eq(productImages.productId, id), eq(productImages.kind, "full")))
+            .limit(1);
+          if (fullRow) {
+            await tx
+              .update(productImages)
+              .set({ url: data.fullImageUrl })
+              .where(eq(productImages.id, fullRow.id));
+          } else {
+            await tx.insert(productImages).values({
               productId: id,
-              url,
-              altBn: `${row.nameBn} গ্যালারি ${idx + 1}`,
-              kind: "gallery",
-              position: 2 + idx,
-            }))
+              url: data.fullImageUrl,
+              altBn: `${row.nameBn} বিস্তারিত`,
+              kind: "full",
+              position: 0,
+            });
+          }
+        }
+
+        if (data.cardImageUrl) {
+          const [cardRow] = await tx
+            .select({ id: productImages.id })
+            .from(productImages)
+            .where(and(eq(productImages.productId, id), eq(productImages.kind, "card")))
+            .limit(1);
+          if (cardRow) {
+            await tx
+              .update(productImages)
+              .set({ url: data.cardImageUrl })
+              .where(eq(productImages.id, cardRow.id));
+          } else {
+            await tx.insert(productImages).values({
+              productId: id,
+              url: data.cardImageUrl,
+              altBn: row.nameBn,
+              kind: "card",
+              position: 1,
+            });
+          }
+        }
+
+        if (data.galleryImages !== undefined) {
+          await tx
+            .delete(productImages)
+            .where(and(eq(productImages.productId, id), eq(productImages.kind, "gallery")));
+
+          const uniqueGallery = Array.from(
+            new Set(
+              data.galleryImages.filter(
+                (url) => url !== resolvedCardUrl && url !== resolvedFullUrl
+              )
+            )
           );
+          if (uniqueGallery.length > 0) {
+            await tx.insert(productImages).values(
+              uniqueGallery.map((url, idx) => ({
+                productId: id,
+                url,
+                altBn: `${row.nameBn} গ্যালারি ${idx + 1}`,
+                kind: "gallery",
+                position: 2 + idx,
+              }))
+            );
+          }
         }
       }
 
@@ -244,20 +280,55 @@ export async function DELETE(
   }
 
   try {
-    const [archived] = await db
-      .update(products)
-      .set({ isActive: false })
+    const [existing] = await db
+      .select({ id: products.id, slug: products.slug })
+      .from(products)
       .where(eq(products.id, id))
-      .returning();
+      .limit(1);
 
-    if (!archived) {
+    if (!existing) {
       return NextResponse.json({ error: "পণ্যটি পাওয়া যায়নি।" }, { status: 404 });
     }
 
-    await invalidateProductCache(archived.slug);
-    return NextResponse.json({ archived: true, id: archived.id });
+    const productVariants = await db
+      .select({ id: variants.id })
+      .from(variants)
+      .where(eq(variants.productId, id));
+    const variantIds = productVariants.map((v) => v.id);
+
+    const linkedOrders =
+      variantIds.length > 0
+        ? await db
+            .select({ id: orderItems.id })
+            .from(orderItems)
+            .where(inArray(orderItems.variantId, variantIds))
+            .limit(1)
+        : [];
+
+    if (linkedOrders.length > 0) {
+      const [archived] = await db
+        .update(products)
+        .set({ isActive: false })
+        .where(eq(products.id, id))
+        .returning({ id: products.id, slug: products.slug });
+
+      await invalidateProductCache(existing.slug);
+      return NextResponse.json({
+        archived: true,
+        deleted: false,
+        id: archived?.id ?? id,
+        message: "এই পণ্যে অর্ডার আছে, তাই স্টোর থেকে হাইড করা হয়েছে।",
+      });
+    }
+
+    await db.delete(stockAlerts).where(eq(stockAlerts.productId, id));
+    await db.delete(productImages).where(eq(productImages.productId, id));
+    await db.delete(variants).where(eq(variants.productId, id));
+    await db.delete(products).where(eq(products.id, id));
+    await invalidateProductCache(existing.slug);
+    return NextResponse.json({ deleted: true, id });
   } catch (err) {
     console.error("[Admin DELETE /api/admin/products/[id]] Failed:", err);
-    return NextResponse.json({ error: "পণ্য নিষ্ক্রিয় করা যায়নি।" }, { status: 500 });
+    return NextResponse.json({ error: "পণ্য মুছে ফেলা যায়নি।" }, { status: 500 });
   }
 }

@@ -10,6 +10,7 @@ import {
   Printer,
   RefreshCw,
   Search,
+  Trash2,
   Truck,
 } from "lucide-react";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/config/business";
@@ -65,6 +66,7 @@ export function AdminOrdersClient() {
   const [draftNote, setDraftNote] = useState<Record<string, string>>({});
   const [steadfastBusyId, setSteadfastBusyId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const refreshOrders = useCallback(async (st: string, query: string) => {
     try {
@@ -159,6 +161,29 @@ export function AdminOrdersClient() {
       await refreshOrders(statusFilter, q);
     } catch {
       setErr("Unable to update order status.");
+    }
+  }
+
+  async function handleDeleteOrder(order: AdminOrderRow) {
+    if (!window.confirm(`Order #${order.orderNo} মুছে ফেলতে চান? এটা ফেরত আসবে না।`)) {
+      return;
+    }
+    setMsg(null);
+    setErr(null);
+    setDeletingId(order.id);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setErr(data.error ?? "Failed to delete order.");
+        return;
+      }
+      setMsg(`Order #${order.orderNo} deleted.`);
+      await refreshOrders(statusFilter, q);
+    } catch {
+      setErr("Failed to delete order.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -600,6 +625,15 @@ export function AdminOrdersClient() {
                   className="w-full cursor-pointer rounded-lg border-b-4 border-[var(--orange)] bg-[#141414] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--red)] sm:w-auto"
                 >
                   Update Status
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingId === order.id}
+                  onClick={() => handleDeleteOrder(order)}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#c4201c]/30 bg-[#fdecec] px-4 py-2 text-xs font-bold text-[#c4201c] hover:bg-[#c4201c] hover:text-white disabled:opacity-50 sm:w-auto"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {deletingId === order.id ? "Deleting..." : "Delete"}
                 </button>
               </div>
             </article>

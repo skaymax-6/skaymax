@@ -13,6 +13,7 @@ const montserrat = Montserrat({
   weight: ["400", "500", "600", "700"],
   variable: "--font-montserrat",
   display: "swap",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 const cormorant = Cormorant_Garamond({

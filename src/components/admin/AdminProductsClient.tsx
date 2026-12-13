@@ -4,6 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
   Download,
   ExternalLink,
   Images,
@@ -11,9 +14,14 @@ import {
   Save,
   Search,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
+import {
+  kindForProductImageUrl,
+  uniqueUrlsPreserveOrder,
+} from "@/features/catalog/image-order";
 import { CATALOG_PRICES_BDT, PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
 import { formatBdtEn } from "@/lib/money";
 
@@ -41,7 +49,25 @@ interface AdminProduct {
   cardImageUrl: string;
   fullImageUrl: string;
   galleryImages?: string[];
+  detailGalleryOrder?: string[];
   variants: AdminVariant[];
+}
+
+function resolveDetailGalleryOrder(product: AdminProduct): string[] {
+  if (product.detailGalleryOrder && product.detailGalleryOrder.length > 0) {
+    return uniqueUrlsPreserveOrder(product.detailGalleryOrder);
+  }
+  return uniqueUrlsPreserveOrder([
+    product.fullImageUrl,
+    product.cardImageUrl,
+    ...(product.galleryImages ?? []),
+  ]);
+}
+
+function extrasFromDetailOrder(product: AdminProduct, order: string[]): string[] {
+  return order.filter(
+    (url) => url !== product.cardImageUrl && url !== product.fullImageUrl
+  );
 }
 
 export type ProductViewMode =
@@ -281,7 +307,11 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
           showInHero: product.showInHero,
           cardImageUrl: product.cardImageUrl,
           fullImageUrl: product.fullImageUrl,
-          galleryImages: product.galleryImages ?? [],
+          galleryImages: extrasFromDetailOrder(
+            product,
+            resolveDetailGalleryOrder(product)
+          ),
+          detailGalleryOrder: resolveDetailGalleryOrder(product),
           variants: product.variants.map((v) => ({ size: v.size, stock: v.stock })),
         }),
       });
@@ -294,6 +324,33 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
       await loadProducts();
     } catch {
       setErrorMsg("Failed to save changes.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  async function handleDeleteProduct(product: AdminProduct) {
+    if (
+      !window.confirm(
+        `"${product.nameBn}" মুছে ফেলতে চান? অর্ডার থাকলে স্টোর থেকে শুধু হাইড হবে।`
+      )
+    ) {
+      return;
+    }
+    setSavingId(product.id);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await fetch(`/api/admin/products/${product.id}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string; message?: string; deleted?: boolean };
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Failed to delete product.");
+        return;
+      }
+      setStatusMsg(data.message ?? `Deleted "${product.nameBn}".`);
+      await loadProducts();
+    } catch {
+      setErrorMsg("Failed to delete product.");
     } finally {
       setSavingId(null);
     }
@@ -351,6 +408,92 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
 
   function updateLocalProduct(id: string, patch: Partial<AdminProduct>) {
     setItems((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  }
+
+  function syncRoleImageUrl(productId: string, role: "card" | "full", nextUrl: string) {
+    setItems((prev) =>
+      prev.map((p) => {
+        if (p.id !== productId) return p;
+        const prevUrl = role === "card" ? p.cardImageUrl : p.fullImageUrl;
+        let order = resolveDetailGalleryOrder(p).map((u) => (u === prevUrl ? nextUrl : u));
+        const trimmed = nextUrl.trim();
+        if (trimmed && !order.includes(trimmed)) {
+          order = role === "full" ? [trimmed, ...order] : [...order, trimmed];
+        }
+        order = uniqueUrlsPreserveOrder(order);
+        return {
+          ...p,
+          ...(role === "card" ? { cardImageUrl: nextUrl } : { fullImageUrl: nextUrl }),
+          detailGalleryOrder: order,
+          galleryImages: extrasFromDetailOrder(p, order),
+        };
+      })
+    );
+  }
+
+  function moveDetailGalleryImage(productId: string, index: number, direction: -1 | 1) {
+    setItems((prev) =>
+      prev.map((p) => {
+        if (p.id !== productId) return p;
+        const order = [...resolveDetailGalleryOrder(p)];
+        const j = index + direction;
+        if (j < 0 || j >= order.length) return p;
+        [order[index], order[j]] = [order[j], order[index]];
+        return {
+          ...p,
+          detailGalleryOrder: order,
+          galleryImages: extrasFromDetailOrder(p, order),
+        };
+      })
+    );
+  }
+
+  function promoteDetailGalleryImage(productId: string, index: number) {
+    if (index <= 0) return;
+    setItems((prev) =>
+      prev.map((p) => {
+        if (p.id !== productId) return p;
+        const order = [...resolveDetailGalleryOrder(p)];
+        const [item] = order.splice(index, 1);
+        order.unshift(item);
+        return {
+          ...p,
+          detailGalleryOrder: order,
+          galleryImages: extrasFromDetailOrder(p, order),
+        };
+      })
+    );
+  }
+
+  function removeDetailGalleryUrl(productId: string, url: string) {
+    setItems((prev) =>
+      prev.map((p) => {
+        if (p.id !== productId) return p;
+        const order = resolveDetailGalleryOrder(p).filter((u) => u !== url);
+        const patch: Partial<AdminProduct> = {
+          detailGalleryOrder: order,
+          galleryImages: extrasFromDetailOrder(p, order),
+        };
+        if (p.cardImageUrl === url) patch.cardImageUrl = order[0] ?? "";
+        if (p.fullImageUrl === url) patch.fullImageUrl = order[0] ?? "";
+        return { ...p, ...patch };
+      })
+    );
+  }
+
+  function appendDetailGalleryUrls(productId: string, urls: string[]) {
+    if (urls.length === 0) return;
+    setItems((prev) =>
+      prev.map((p) => {
+        if (p.id !== productId) return p;
+        const order = uniqueUrlsPreserveOrder([...resolveDetailGalleryOrder(p), ...urls]);
+        return {
+          ...p,
+          detailGalleryOrder: order,
+          galleryImages: extrasFromDetailOrder(p, order),
+        };
+      })
+    );
   }
 
   function updateLocalVariantStock(productId: string, size: ProductSize, stock: number) {
@@ -1139,7 +1282,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                           <input
                             value={product.cardImageUrl}
                             onChange={(e) =>
-                              updateLocalProduct(product.id, { cardImageUrl: e.target.value })
+                              syncRoleImageUrl(product.id, "card", e.target.value)
                             }
                             placeholder="https://cdn.skaymax.com/... or /api/uploads/..."
                             className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-mono text-[11px]"
@@ -1156,7 +1299,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                                 e.currentTarget.value = "";
                                 if (!f) return;
                                 const url = await uploadImage(f, `${product.id}:card`);
-                                if (url) updateLocalProduct(product.id, { cardImageUrl: url });
+                                if (url) syncRoleImageUrl(product.id, "card", url);
                               }}
                             />
                           </label>
@@ -1168,7 +1311,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                           <input
                             value={product.fullImageUrl}
                             onChange={(e) =>
-                              updateLocalProduct(product.id, { fullImageUrl: e.target.value })
+                              syncRoleImageUrl(product.id, "full", e.target.value)
                             }
                             placeholder="https://cdn.skaymax.com/... or /api/uploads/..."
                             className="min-w-0 flex-1 rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1.5 font-mono text-[11px]"
@@ -1185,7 +1328,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                                 e.currentTarget.value = "";
                                 if (!f) return;
                                 const url = await uploadImage(f, `${product.id}:full`);
-                                if (url) updateLocalProduct(product.id, { fullImageUrl: url });
+                                if (url) syncRoleImageUrl(product.id, "full", url);
                               }}
                             />
                           </label>
@@ -1193,12 +1336,99 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                       </div>
                     </div>
 
+                    <div className="rounded-xl border border-[#e5ddd2] bg-white/80 p-2.5">
+                      <p className="font-bold text-[#141414]">
+                        পণ্য বিস্তারিত পেজ — ছবির ক্রম (১ প্রথমে দেখাবে)
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-[#6b6158]">
+                        উপরে আপ, নিচে ডাউন বা &quot;প্রথমে&quot; দিয়ে কোন ছবি আগে দেখাবে সেট করুন।
+                        Save দিলে স্টোরে আপডেট হবে।
+                      </p>
+                      <ul className="mt-2.5 space-y-2">
+                        {resolveDetailGalleryOrder(product).map((url, idx) => {
+                          const kind = kindForProductImageUrl(
+                            url,
+                            product.cardImageUrl,
+                            product.fullImageUrl
+                          );
+                          const kindLabel =
+                            kind === "card"
+                              ? "কার্ড"
+                              : kind === "full"
+                                ? "বিস্তারিত"
+                                : "এক্সট্রা";
+                          return (
+                            <li
+                              key={`${url}-${idx}`}
+                              className="flex items-center gap-2 rounded-lg border border-[#ece6de] bg-[#faf7f3] p-1.5"
+                            >
+                              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#161412] text-[11px] font-extrabold text-white">
+                                {idx + 1}
+                              </span>
+                              <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-md border border-[#dcd4ca] bg-white">
+                                <Image
+                                  src={url}
+                                  alt=""
+                                  fill
+                                  unoptimized
+                                  className="object-cover object-top"
+                                />
+                              </div>
+                              <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-[#5b534e]">
+                                {url}
+                              </span>
+                              <span className="shrink-0 rounded-full bg-[#fff2e4] px-2 py-0.5 text-[10px] font-bold text-[#9c4c00]">
+                                {kindLabel}
+                              </span>
+                              <div className="flex shrink-0 flex-col gap-0.5">
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  onClick={() => moveDetailGalleryImage(product.id, idx, -1)}
+                                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-md border border-[#dcd4ca] bg-white disabled:opacity-35"
+                                  aria-label="উপরে"
+                                >
+                                  <ChevronUp className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === resolveDetailGalleryOrder(product).length - 1}
+                                  onClick={() => moveDetailGalleryImage(product.id, idx, 1)}
+                                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-md border border-[#dcd4ca] bg-white disabled:opacity-35"
+                                  aria-label="নিচে"
+                                >
+                                  <ChevronDown className="h-4 w-4" />
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => promoteDetailGalleryImage(product.id, idx)}
+                                className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md border border-[#dcd4ca] bg-white px-2 py-1 text-[10px] font-bold disabled:opacity-35"
+                              >
+                                <ArrowUp className="h-3 w-3" /> প্রথমে
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeDetailGalleryUrl(product.id, url)}
+                                className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-md border border-[#c62828]/30 bg-[#fff5f5] text-[#c62828] hover:bg-[#c62828] hover:text-white"
+                                aria-label="ছবি সরান"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+
                     {/* Multi-Image Gallery per Product */}
                     <div className="border-t border-[#e5ddd2] pt-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-bold text-[#141414]">
                           <Images className="h-3.5 w-3.5 text-[var(--orange)]" />
-                          Extra Gallery Images ({(product.galleryImages ?? []).length})
+                          আরও ছবি যোগ করুন ({extrasFromDetailOrder(product, resolveDetailGalleryOrder(product)).length}{" "}
+                          এক্সট্রা)
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <input
@@ -1217,10 +1447,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                             onClick={() => {
                               const draft = (galleryUrlDrafts[product.id] ?? "").trim();
                               if (!draft) return;
-                              const next = Array.from(
-                                new Set([...(product.galleryImages ?? []), draft])
-                              );
-                              updateLocalProduct(product.id, { galleryImages: next });
+                              appendDetailGalleryUrls(product.id, [draft]);
                               setGalleryUrlDrafts((prev) => ({ ...prev, [product.id]: "" }));
                             }}
                             className="cursor-pointer rounded-lg border border-[#dcd4ca] bg-white px-2.5 py-1 font-bold hover:border-[var(--orange)]"
@@ -1247,10 +1474,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                                   `${product.id}:gallery`
                                 );
                                 if (urls.length > 0) {
-                                  const next = Array.from(
-                                    new Set([...(product.galleryImages ?? []), ...urls])
-                                  );
-                                  updateLocalProduct(product.id, { galleryImages: next });
+                                  appendDetailGalleryUrls(product.id, urls);
                                 }
                               }}
                             />
@@ -1258,43 +1482,11 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                         </div>
                       </div>
 
-                      {(product.galleryImages ?? []).length > 0 && (
-                        <div className="mt-2.5 flex flex-wrap gap-2">
-                          {(product.galleryImages ?? []).map((url) => (
-                            <div
-                              key={url}
-                              className="relative h-16 w-12 overflow-hidden rounded-lg border border-[#dcd4ca] bg-white"
-                            >
-                              <Image
-                                src={url}
-                                alt={`${product.nameBn} gallery`}
-                                fill
-                                unoptimized
-                                className="object-cover object-top"
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateLocalProduct(product.id, {
-                                    galleryImages: (product.galleryImages ?? []).filter(
-                                      (u) => u !== url
-                                    ),
-                                  })
-                                }
-                                aria-label="Remove gallery photo"
-                                className="absolute top-0.5 right-0.5 grid h-4 w-4 cursor-pointer place-items-center rounded-full bg-black/75 text-white hover:bg-[#c4201c]"
-                              >
-                                <X className="h-2.5 w-2.5" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-start">
+                <div className="flex items-start gap-2">
                   <button
                     type="button"
                     disabled={savingId === product.id}
@@ -1303,6 +1495,15 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                   >
                     <Save className="h-4 w-4 text-[var(--orange)]" />
                     {savingId === product.id ? "Saving..." : "Save"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingId === product.id}
+                    onClick={() => handleDeleteProduct(product)}
+                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#c4201c]/30 bg-[#fdecec] px-4 py-2.5 text-sm font-bold text-[#c4201c] hover:bg-[#c4201c] hover:text-white disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete
                   </button>
                 </div>
               </div>

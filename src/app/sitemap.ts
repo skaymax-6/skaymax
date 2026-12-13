@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { eq } from "drizzle-orm";
-import { db, products } from "@/server/db";
+import { db, landingPages, products } from "@/server/db";
 import referenceCatalog from "@/server/db/reference-catalog.json";
 
 export function getSiteUrl(): string {
@@ -52,5 +52,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  return [...staticEntries, ...productEntries];
+  let landingEntries: MetadataRoute.Sitemap = [];
+  try {
+    const lpRows = await db
+      .select({ slug: landingPages.slug, updatedAt: landingPages.updatedAt })
+      .from(landingPages)
+      .where(eq(landingPages.status, "published"));
+    landingEntries = lpRows.map((row) => ({
+      url: `${baseUrl}/lp/${row.slug}`,
+      lastModified: row.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.75,
+    }));
+  } catch {
+    landingEntries = [];
+  }
+
+  return [...staticEntries, ...productEntries, ...landingEntries];
 }

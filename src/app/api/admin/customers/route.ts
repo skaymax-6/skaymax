@@ -1,5 +1,6 @@
 import { desc, eq } from "drizzle-orm";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { authErrorResponse, requireStaffOrAdmin } from "@/features/auth/server";
 import { db, orders, products, stockAlerts } from "@/server/db";
 import { applyNoStoreSecurityHeaders } from "@/server/services/admin-auth";
@@ -94,5 +95,37 @@ export async function GET() {
   } catch (err) {
     console.error("[Admin GET /api/admin/customers] Failed:", err);
     return NextResponse.json({ error: "ক্রেতাদের তথ্য লোড করা যায়নি।" }, { status: 503 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    await requireStaffOrAdmin();
+  } catch (err) {
+    return authErrorResponse(err) ?? NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const alertId = request.nextUrl.searchParams.get("alertId")?.trim() ?? "";
+  const phone = request.nextUrl.searchParams.get("phone")?.trim() ?? "";
+
+  try {
+    if (alertId) {
+      if (!z.string().uuid().safeParse(alertId).success) {
+        return NextResponse.json({ error: "Invalid alert ID" }, { status: 400 });
+      }
+      await db.delete(stockAlerts).where(eq(stockAlerts.id, alertId));
+      return NextResponse.json({ deleted: true, type: "alert", id: alertId });
+    }
+
+    if (phone) {
+      await db.delete(orders).where(eq(orders.phone, phone));
+      await db.delete(stockAlerts).where(eq(stockAlerts.phone, phone));
+      return NextResponse.json({ deleted: true, type: "customer", phone });
+    }
+
+    return NextResponse.json({ error: "alertId বা phone দিন।" }, { status: 400 });
+  } catch (err) {
+    console.error("[Admin DELETE /api/admin/customers] Failed:", err);
+    return NextResponse.json({ error: "রেকর্ড মুছে ফেলা যায়নি।" }, { status: 500 });
   }
 }

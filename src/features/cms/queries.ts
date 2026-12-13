@@ -11,7 +11,7 @@ import {
 } from "./schema";
 
 export const STOREFRONT_CMS_KEY = "storefront";
-const CMS_MEMORY_TTL_MS = 15_000;
+const CMS_MEMORY_TTL_MS = 120_000;
 let cmsMemoryCache: { data: StorefrontCmsConfig; expiresAt: number } | null = null;
 let lastCmsWarnAt = 0;
 
@@ -164,6 +164,6 @@ export async function resolveLiveDeliveryFee(district: string): Promise<{
   const cfg = await getLiveDeliveryFeeConfig();
   return {
     amount: isDhakaDistrict(district) ? cfg.dhaka : cfg.outside,
-    isConfigured: true,
+    isConfigured: cfg.isConfigured,
   };
 }

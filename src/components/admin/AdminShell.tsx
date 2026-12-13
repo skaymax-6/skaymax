@@ -13,6 +13,7 @@ import {
   FileText,
   Layers,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   Menu,
   Package,
@@ -57,6 +58,7 @@ const CATALOG_NAV: NavEntry[] = [
 ];
 
 const SYSTEM_NAV: NavEntry[] = [
+  { href: "/admin/landing-pages", label: "Landing Pages", matchPath: "/admin/landing-pages", icon: LayoutTemplate },
   { href: "/admin/delivery", label: "Delivery Charges", matchPath: "/admin/delivery", icon: Truck },
   { href: "/admin/content", label: "Website Content (CMS)", matchPath: "/admin/content", icon: FileText },
   { href: "/admin/settings", label: "Settings & R2 CDN", matchPath: "/admin/settings", icon: Settings },

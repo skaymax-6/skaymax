@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BellRing, Download, MessageCircle, Phone, Search, Users } from "lucide-react";
+import { BellRing, Download, MessageCircle, Phone, Search, Trash2, Users } from "lucide-react";
 import { formatBdtEn } from "@/lib/money";
 
 interface CustomerRow {
@@ -39,24 +39,27 @@ export function AdminCustomersClient() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  async function loadCustomers() {
+    const res = await fetch("/api/admin/customers");
+    const data = (await res.json()) as {
+      customers?: CustomerRow[];
+      alerts?: StockAlertRow[];
+      error?: string;
+    };
+    if (!res.ok) {
+      setErr(data.error ?? "Failed to load customer records.");
+      return;
+    }
+    setCustomers(data.customers ?? []);
+    setAlerts(data.alerts ?? []);
+  }
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/customers")
-      .then(async (res) => {
-        const data = (await res.json()) as {
-          customers?: CustomerRow[];
-          alerts?: StockAlertRow[];
-          error?: string;
-        };
-        if (!active) return;
-        if (!res.ok) {
-          setErr(data.error ?? "Failed to load customer records.");
-          return;
-        }
-        setCustomers(data.customers ?? []);
-        setAlerts(data.alerts ?? []);
-      })
+    loadCustomers()
       .catch(() => {
         if (active) setErr("Network error while loading data.");
       })
@@ -67,6 +70,58 @@ export function AdminCustomersClient() {
       active = false;
     };
   }, []);
+
+  async function handleDeleteAlert(alert: StockAlertRow) {
+    if (!window.confirm(`${alert.phone} এর স্টক অ্যালার্ট মুছে ফেলতে চান?`)) return;
+    setBusyKey(alert.id);
+    setErr(null);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/customers?alertId=${encodeURIComponent(alert.id)}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setErr(data.error ?? "Failed to delete alert.");
+        return;
+      }
+      setMsg("Stock alert deleted.");
+      await loadCustomers();
+    } catch {
+      setErr("Failed to delete alert.");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleDeleteCustomer(customer: CustomerRow) {
+    if (
+      !window.confirm(
+        `${customer.latestName} (${customer.phone}) এর সব অর্ডার ও অ্যালার্ট মুছে ফেলতে চান?`
+      )
+    ) {
+      return;
+    }
+    setBusyKey(customer.phone);
+    setErr(null);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/customers?phone=${encodeURIComponent(customer.phone)}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setErr(data.error ?? "Failed to delete customer records.");
+        return;
+      }
+      setMsg(`Deleted records for ${customer.phone}.`);
+      await loadCustomers();
+    } catch {
+      setErr("Failed to delete customer records.");
+    } finally {
+      setBusyKey(null);
+    }
+  }
 
   const qLower = query.trim().toLowerCase();
   const filteredCustomers = customers.filter((c) => {
@@ -215,6 +270,11 @@ export function AdminCustomersClient() {
         </div>
       </div>
 
+      {msg && (
+        <div role="status" className="rounded-xl border border-[#15803d]/30 bg-[#e9f9ef] px-4 py-3 text-sm font-semibold text-[#14532d]">
+          {msg}
+        </div>
+      )}
       {err && (
         <div role="alert" className="rounded-xl border border-[#c4201c]/30 bg-[#fdecec] px-4 py-3 text-sm font-semibold text-[#c4201c]">
           {err}
@@ -289,6 +349,15 @@ export function AdminCustomersClient() {
                         <MessageCircle className="h-3.5 w-3.5" />
                         WhatsApp
                       </a>
+                      <button
+                        type="button"
+                        disabled={busyKey === c.phone}
+                        onClick={() => handleDeleteCustomer(c)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#c4201c]/30 bg-[#fdecec] px-3 py-1.5 text-xs font-bold text-[#c4201c] hover:bg-[#c4201c] hover:text-white disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </button>
                     </div>
                   </div>
                 </article>
@@ -334,12 +403,23 @@ export function AdminCustomersClient() {
                 </p>
               </div>
 
-              <Link
-                href="/admin/low-stock"
-                className="inline-flex w-fit items-center gap-1.5 rounded-lg border-b-2 border-[var(--orange)] bg-[#161412] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--red)]"
-              >
-                Restock Size →
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/admin/low-stock"
+                  className="inline-flex w-fit items-center gap-1.5 rounded-lg border-b-2 border-[var(--orange)] bg-[#161412] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--red)]"
+                >
+                  Restock Size →
+                </Link>
+                <button
+                  type="button"
+                  disabled={busyKey === a.id}
+                  onClick={() => handleDeleteAlert(a)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#c4201c]/30 bg-[#fdecec] px-3 py-2 text-xs font-bold text-[#c4201c] hover:bg-[#c4201c] hover:text-white disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </button>
+              </div>
             </article>
           ))}
         </div>

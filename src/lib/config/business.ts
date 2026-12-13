@@ -50,8 +50,9 @@ export const USER_ROLES = ["customer", "staff", "admin"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 /**
- * Returns configured delivery fees in whole taka BDT.
- * Returns null if the store owner has not confirmed DELIVERY_FEE_DHAKA or DELIVERY_FEE_OUTSIDE yet.
+ * Reads env fallback fees in whole taka.
+ * Live checkout uses Admin CMS (`site_settings`) via resolveLiveDeliveryFee.
+ * Env values are the bootstrap default until Admin > Delivery is saved.
  */
 export function getDeliveryFeeConfig(): {
   dhaka: number | null;
@@ -103,28 +104,4 @@ export function resolveDeliveryFee(district: string): {
   return { amount: 0, isConfigured: false };
 }
 
-export const BD_DISTRICTS = [
-  "ঢাকা",
-  "হবিগঞ্জ",
-  "সিলেট",
-  "সুনামগঞ্জ",
-  "মৌলভীবাজার",
-  "চট্টগ্রাম",
-  "গাজীপুর",
-  "নারায়ণগঞ্জ",
-  "কুমিল্লা",
-  "রাজশাহী",
-  "খুলনা",
-  "বরিশাল",
-  "রংপুর",
-  "ময়মনসিংহ",
-  "নরসিংদী",
-  "টাঙ্গাইল",
-  "ব্রাহ্মণবাড়িয়া",
-  "বগুড়া",
-  "যশোর",
-  "ফেনী",
-  "নোয়াখালী",
-  "কক্সবাজার",
-  "অন্যান্য জেলা",
-] as const;
+export { BD_DISTRICTS, type BdDistrict } from "./districts";

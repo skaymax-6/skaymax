@@ -46,8 +46,9 @@ async function ProductDetailContent({ params, searchParams }: ProductPageProps) 
     : undefined;
 
   let data: Awaited<ReturnType<typeof getProductBySlug>> = null;
+  let deliveryFees: Awaited<ReturnType<typeof getLiveDeliveryFeeConfig>>;
   try {
-    data = await getProductBySlug(slug);
+    [data, deliveryFees] = await Promise.all([getProductBySlug(slug), getLiveDeliveryFeeConfig()]);
   } catch (err) {
     console.warn("[ProductPage] Database unavailable:", formatDbUnavailableMessage(err));
     return (
@@ -80,8 +81,6 @@ async function ProductDetailContent({ params, searchParams }: ProductPageProps) 
         : "https://schema.org/OutOfStock",
     },
   };
-
-  const deliveryFees = await getLiveDeliveryFeeConfig();
 
   return (
     <>

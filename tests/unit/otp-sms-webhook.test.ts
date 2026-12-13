@@ -9,7 +9,7 @@ import {
   verifyPhoneOtpAndCreateSession,
   verifySignedSessionToken,
 } from "@/server/services/otp";
-import { ConsoleSmsProvider } from "@/server/services/sms";
+import { ConsoleSmsProvider, getSmsProvider, HttpSmsProvider } from "@/server/services/sms";
 import {
   mapProviderStatusToOrderStatus,
   verifyWebhookHmacSignature,
@@ -54,6 +54,30 @@ describe("Phase 5: gated OTP, session signing, SMS provider, and webhook verific
     const res = await sms.send({ to: "01886444620", body: "SkayMax test" });
     expect(res.accepted).toBe(true);
     expect(res.provider).toBe("console");
+  });
+
+  it("uses console SMS unless SMS_PROVIDER=custom", () => {
+    const orig = process.env.SMS_PROVIDER;
+    process.env.SMS_PROVIDER = "console";
+    expect(getSmsProvider().name).toBe("console");
+    process.env.SMS_PROVIDER = orig;
+  });
+
+  it("posts to the configured HTTP SMS gateway", async () => {
+    const fetchMock = (async () =>
+      new Response("ok", { status: 200, headers: { "x-message-id": "gw-1" } })) as typeof fetch;
+    const sms = new HttpSmsProvider(fetchMock, {
+      SMS_API_URL: "https://sms.example.test/send",
+      SMS_API_KEY: "test-key",
+      SMS_SENDER: "SkayMax",
+    });
+    const res = await sms.send({ to: "01886444620", body: "SkayMax test" });
+    expect(res).toEqual({ provider: "custom", messageId: "gw-1", accepted: true });
+  });
+
+  it("rejects custom SMS when URL or key is missing", async () => {
+    const sms = new HttpSmsProvider(fetch, {});
+    await expect(sms.send({ to: "01886444620", body: "x" })).rejects.toThrow(/SMS_API_URL/);
   });
 
   it("verifies HMAC-SHA256 webhook signatures and maps courier statuses", () => {

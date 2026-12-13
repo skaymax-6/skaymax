@@ -287,3 +287,28 @@ export const siteSettings = pgTable("site_settings", {
   value: jsonb("value").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const landingPages = pgTable(
+  "landing_pages",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    template: text("template").notNull().default("editorial"),
+    status: text("status").notNull().default("draft"),
+    seoTitle: text("seo_title").notNull().default(""),
+    seoDescription: text("seo_description").notNull().default(""),
+    productIds: uuid("product_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    content: jsonb("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "landing_pages_template_check",
+      sql`${table.template} IN ('editorial', 'campaign', 'spotlight', 'collection', 'convert')`
+    ),
+    check("landing_pages_status_check", sql`${table.status} IN ('draft', 'published')`),
+    index("landing_pages_status_idx").on(table.status),
+  ]
+);

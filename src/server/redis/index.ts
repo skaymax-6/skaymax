@@ -12,6 +12,7 @@ export function getRedisKeyPrefix(): string {
 export const REDIS_KEYS = {
   product: (slug: string) => `${getRedisKeyPrefix()}:product:${slug}`,
   productPrefix: () => `${getRedisKeyPrefix()}:product:`,
+  catalogHydrated: () => `${getRedisKeyPrefix()}:catalog:hydrated:v1`,
   productList: (queryHash: string) => `${getRedisKeyPrefix()}:products:list:${queryHash}`,
   productListPrefix: () => `${getRedisKeyPrefix()}:products:list:`,
   otp: (phone: string) => `${getRedisKeyPrefix()}:otp:${phone}`,
@@ -22,6 +23,7 @@ export const REDIS_KEYS = {
 } as const;
 
 export const REDIS_TTL_SECONDS = {
+  catalogHydrated: 5 * 60,
   productCache: 5 * 60,
   otp: 5 * 60,
   idempotency: 24 * 60 * 60,

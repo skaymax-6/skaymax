@@ -40,7 +40,9 @@ function resolveDefaultStock(): number {
       return parsed;
     }
   }
-  console.warn("[Seed] SEED_DEFAULT_STOCK not set; using dev placeholder stock 10 for in-stock variants.");
+  console.warn(
+    "[Seed] SEED_DEFAULT_STOCK not set; using 10 per in-stock size for development only. Set real counts in Admin > Products before launch."
+  );
   return 10;
 }
 

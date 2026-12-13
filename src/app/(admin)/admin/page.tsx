@@ -11,6 +11,7 @@ import {
   CloudUpload,
   Crown,
   Layers,
+  LayoutTemplate,
   Package,
   Plus,
   Settings,
@@ -226,6 +227,13 @@ async function AdminDashboardContent() {
       count: productStats.hero,
       sub: "Home slider cards",
       icon: Star,
+    },
+    {
+      href: "/admin/landing-pages",
+      label: "Landing Pages",
+      count: "∞",
+      sub: "Ads, boosts & campaign URLs",
+      icon: LayoutTemplate,
     },
     {
       href: "/admin/low-stock",

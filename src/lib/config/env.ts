@@ -19,6 +19,8 @@ const envSchema = z.object({
     .transform((v) => v === "true"),
   SMS_PROVIDER: z.enum(["console", "custom"]).default("console"),
   SMS_API_KEY: z.string().optional().default(""),
+  SMS_API_URL: z.string().optional().default(""),
+  SMS_SENDER: z.string().optional().default("SkayMax"),
   STORAGE_ACCESS_KEY: z.string().optional().default(""),
   STORAGE_SECRET_KEY: z.string().optional().default(""),
   SENTRY_DSN: z.string().optional().default(""),

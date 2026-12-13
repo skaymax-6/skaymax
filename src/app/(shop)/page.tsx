@@ -75,7 +75,7 @@ async function HomeCatalogContent() {
   const hangerProducts = newArrivalFlagged.length > 0 ? newArrivalFlagged : panjabis;
   const featuredPanjabi =
     items.find((p) => p.isFeatured && p.categorySlug === "panjabi") ??
-    panjabis.find((p) => p.referenceKey === "n2") ??
+    panjabis.find((p) => p.referenceKey === "n1") ??
     panjabis[0];
   const featuredThobe =
     items.find((p) => p.isFeatured && p.categorySlug === "emirati-thobe") ??

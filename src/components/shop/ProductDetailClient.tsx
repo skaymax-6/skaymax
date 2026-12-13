@@ -101,25 +101,29 @@ export function ProductDetailClient({
     });
   }, [product.id, product.nameBn, product.price, product.categoryNameBn]);
 
-  const rawGalleryUrls = Array.from(
-    new Set(
-      [
-        product.fullImageUrl,
-        product.cardImageUrl,
-        ...(product.galleryImages ?? []),
-      ].filter(Boolean)
-    )
-  );
-  const gallery = rawGalleryUrls.map((url, idx) => ({
-    url,
-    label:
-      idx === 0
-        ? "বিস্তারিত ফিনিশ"
-        : idx === 1
-          ? "স্টুডিও ফুল লুক"
-          : `ছবি ${idx + 1}`,
-    alt: `${product.nameBn} ছবি ${idx + 1}`,
-  }));
+  const galleryUrls =
+    product.galleryImages && product.galleryImages.length > 0
+      ? product.galleryImages
+      : [product.fullImageUrl, product.cardImageUrl].filter(Boolean);
+
+  const gallery = galleryUrls.map((url, idx) => {
+    const role =
+      url === product.cardImageUrl
+        ? "কার্ড"
+        : url === product.fullImageUrl
+          ? "বিস্তারিত"
+          : null;
+    return {
+      url,
+      label:
+        idx === 0
+          ? "মূল ছবি (প্রথমে দেখাবে)"
+          : role
+            ? `${role} ভিউ`
+            : `ছবি ${idx + 1}`,
+      alt: `${product.nameBn} — ${idx === 0 ? "মূল" : `ছবি ${idx + 1}`}`,
+    };
+  });
   const activeImg = gallery[activeImgIdx] ?? gallery[0];
   const selectedVariant = product.variants.find((v) => v.size === selectedSize);
   const variantStock = selectedVariant?.stock ?? 0;
@@ -270,41 +274,45 @@ export function ProductDetailClient({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="grid grid-cols-1 items-start gap-8 pb-28 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)] lg:gap-14 lg:pb-0">
-        {/* Left: Editorial Studio Gallery with Vertical Thumb Rail */}
-        <div className="flex flex-col-reverse gap-3.5 sm:flex-row sm:items-start lg:sticky lg:top-28">
-          <div className="flex gap-2.5 sm:flex-col">
-            {gallery.map((g, idx) => {
-              const active = activeImgIdx === idx;
-              return (
-                <button
-                  key={g.url}
-                  type="button"
-                  onClick={() => {
-                    setActiveImgIdx(idx);
-                    setZoomed(false);
-                  }}
-                  aria-label={g.label}
-                  aria-pressed={active}
-                  className={`group relative cursor-pointer overflow-hidden bg-[#f5efe6] transition-all ${
-                    active
-                      ? "ring-2 ring-[var(--orange)] ring-offset-2 ring-offset-[var(--peach-bg)]"
-                      : "opacity-65 hover:opacity-100"
-                  }`}
-                >
-                  <Image
-                    src={g.url}
-                    alt={g.alt}
-                    width={84}
-                    height={112}
-                    className="h-24 w-[70px] object-cover object-top"
-                  />
-                </button>
-              );
-            })}
-          </div>
+      <div className="grid grid-cols-1 items-start gap-8 pb-28 lg:grid-cols-2 lg:gap-10 lg:pb-0">
+        <div className="flex w-full flex-col-reverse gap-4 sm:flex-row sm:items-start lg:sticky lg:top-28 lg:gap-5">
+          {gallery.length > 1 && (
+            <div className="flex shrink-0 gap-2.5 overflow-x-auto pb-1 sm:flex-col sm:overflow-visible sm:pb-0">
+              {gallery.map((g, idx) => {
+                const active = activeImgIdx === idx;
+                return (
+                  <button
+                    key={`${g.url}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setActiveImgIdx(idx);
+                      setZoomed(false);
+                    }}
+                    aria-label={g.label}
+                    aria-pressed={active}
+                    className={`relative h-[82px] w-[62px] shrink-0 overflow-hidden rounded-xl bg-[#efe8de] shadow-sm transition-all duration-200 sm:h-[88px] sm:w-[66px] ${
+                      active
+                        ? "ring-2 ring-[var(--orange)] ring-offset-2 ring-offset-[var(--peach-bg)]"
+                        : "opacity-75 ring-1 ring-[#e4d8cb] hover:opacity-100 hover:ring-[var(--orange)]/40"
+                    }`}
+                  >
+                    <span className="absolute top-1 left-1 z-10 grid h-5 min-w-5 place-items-center rounded-full bg-black/65 px-1 text-[10px] font-bold text-white">
+                      {toBnDigits(idx + 1)}
+                    </span>
+                    <Image
+                      src={g.url}
+                      alt={g.alt}
+                      width={66}
+                      height={88}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <div
               onMouseMove={handleMouseMove}
               onMouseLeave={() => setZoomed(false)}
@@ -318,7 +326,7 @@ export function ProductDetailClient({
                   setZoomed((z) => !z);
                 }
               }}
-              className="relative cursor-zoom-in overflow-hidden bg-[#f7f2ea] ring-1 ring-[var(--peach-line)]"
+              className="group/zoom relative aspect-[1000/1094] w-full cursor-zoom-in overflow-hidden rounded-2xl border border-[#e8ddd0] bg-[linear-gradient(165deg,#fdf9f4_0%,#f0e6d8_100%)] shadow-[0_20px_48px_-28px_rgba(60,40,20,0.35)]"
             >
               <AnimatePresence mode="wait">
                 <motion.div
@@ -327,33 +335,30 @@ export function ProductDetailClient({
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0.45 }}
                   transition={{ duration: 0.22, ease: "easeOut" }}
+                  className="absolute inset-0"
                 >
-                  <ViewTransition name={`product-${product.slug}`}>
+                  <ViewTransition name={`product-${product.slug}-${activeImgIdx}`}>
                     <Image
                       src={activeImg.url}
                       alt={activeImg.alt}
-                      width={1000}
-                      height={1200}
-                      priority
+                      fill
+                      priority={activeImgIdx === 0}
+                      sizes="(min-width: 1024px) 48vw, 92vw"
                       style={{
                         transformOrigin: zoomOrigin,
-                        transform: zoomed ? "scale(1.9)" : "scale(1)",
+                        transform: zoomed ? "scale(1.85)" : "scale(1)",
+                        objectFit: "contain",
+                        objectPosition: "center top",
                       }}
-                      className={`aspect-[4/5] w-full transition-transform duration-200 ease-out ${
-                        activeImgIdx === 1 ? "object-cover object-top" : "object-contain"
-                      }`}
+                      className="h-full w-full object-contain object-top transition-transform duration-200 ease-out"
                     />
                   </ViewTransition>
                 </motion.div>
               </AnimatePresence>
 
-              <span className="pointer-events-none absolute top-3.5 left-3.5 bg-[#161412]/80 px-3 py-1 font-[family-name:var(--font-head)] text-[11px] font-bold tracking-widest text-[#ffd8b0] uppercase backdrop-blur-xs">
-                {activeImg.label}
-              </span>
-
-              <span className="pointer-events-none absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 bg-[#161412]/78 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-xs">
-                <ZoomIn className="h-3.5 w-3.5 text-[var(--orange)]" />
-                {zoomed ? "জুম চালু · ক্লিকে স্বাভাবিক" : "ক্লিকে জুম করুন"}
+              <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 bg-black/55 px-2 py-1 text-[10px] font-medium text-white opacity-0 backdrop-blur-xs transition-opacity duration-200 group-hover/zoom:opacity-100 group-focus-visible/zoom:opacity-100">
+                <ZoomIn className="h-3 w-3" />
+                {zoomed ? "জুম বন্ধ" : "জুম"}
               </span>
 
               <AnimatePresence>
@@ -382,10 +387,9 @@ export function ProductDetailClient({
 
         {/* Right: Atelier Specification & Action Column */}
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-          className="space-y-6"
+          initial={false}
+          animate={{ opacity: 1 }}
+          className="min-w-0 space-y-6"
         >
           <div className="border-b border-[var(--peach-line)] pb-6">
             <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold tracking-[0.16em] text-[#b85a00] uppercase">

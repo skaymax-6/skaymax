@@ -100,10 +100,11 @@ skaymax/
   - Size exchange: within 3 days (unused & clean)
   - Phone & WhatsApp: `01886-444620` (`8801886444620`)
   - Address: `হবিগঞ্জ সদর, হবিগঞ্জ, সিলেট বিভাগ`
-- **Configurable / Pending Owner Confirmation:**
-  - `DELIVERY_FEE_DHAKA` & `DELIVERY_FEE_OUTSIDE`: marked as config values (awaiting owner amount confirmation; defaulted to `null`/unset or explicit `0` dev placeholder in `.env.example` with clear warning).
-  - Real per-variant stock counts for in-stock items (`n1`–`n4`, `t1`–`t5`): configurable via `SEED_DEFAULT_STOCK` (default placeholder `10` per size for dev; `0` for `n5`, `n6`).
-  - Courier partner (Steadfast vs Pathao) & SMS gateway vendor.
+- **Configurable (change in Admin, not in product code):**
+  - Delivery fees: live source is Admin → Delivery (`site_settings`). Seed/bootstrap default is ৳120 Dhaka and ৳120 outside (`DELIVERY_FEE_DHAKA` / `DELIVERY_FEE_OUTSIDE`). Change those in Admin before advertising a different rate.
+  - Real per-variant stock: Admin → Products. `SEED_DEFAULT_STOCK` is **dev-only** (default `10` per size; `0` for `n5`, `n6`).
+  - Courier: optional Steadfast keys. SMS: `SMS_PROVIDER=console` until `custom` + `SMS_API_URL` + `SMS_API_KEY` are set.
+  - Phone OTP stays off until `ENABLE_PHONE_OTP=true`.
 
 ---
 

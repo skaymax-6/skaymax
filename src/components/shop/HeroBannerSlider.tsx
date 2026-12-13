@@ -180,7 +180,8 @@ export function HeroBannerSlider({ slides, cms }: HeroBannerSliderProps) {
                     width={535}
                     height={1312}
                     sizes="(max-width: 640px) 92px, (max-width: 1024px) 145px, 185px"
-                    priority={idx < 5}
+                    priority={isCurrent}
+                    loading={isCurrent ? undefined : "lazy"}
                     className={`h-full w-full object-cover object-top ${
                       isCurrent ? "skx-bzoom" : ""
                     }`}

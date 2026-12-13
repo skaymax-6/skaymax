@@ -4,6 +4,11 @@ import { z } from "zod";
 import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
 import { authErrorResponse, requireStaffOrAdmin } from "@/features/auth/server";
 import { invalidateProductCache } from "@/features/catalog/queries";
+import {
+  buildProductImageRows,
+  orderedGalleryUrlsFromRows,
+  uniqueUrlsPreserveOrder,
+} from "@/features/catalog/image-order";
 import { categories, db, productImages, products, variants } from "@/server/db";
 
 const createProductSchema = z.object({
@@ -22,6 +27,7 @@ const createProductSchema = z.object({
   cardImageUrl: z.string().trim().min(1),
   fullImageUrl: z.string().trim().min(1),
   galleryImages: z.array(z.string().trim().min(1)).max(20).optional().default([]),
+  detailGalleryOrder: z.array(z.string().trim().min(1)).max(25).optional(),
   isActive: z.boolean().optional().default(true),
   isNewArrival: z.boolean().optional().default(true),
   isFeatured: z.boolean().optional().default(false),
@@ -69,9 +75,10 @@ export async function GET() {
       const vars = varRows.filter((v) => v.productId === p.id);
       const cardImageUrl = imgs.find((i) => i.kind === "card")?.url ?? imgs[0]?.url ?? "";
       const fullImageUrl = imgs.find((i) => i.kind === "full")?.url ?? imgs[0]?.url ?? "";
-      const galleryImages = imgs
-        .filter((i) => i.kind === "gallery")
-        .map((i) => i.url);
+      const detailGalleryOrder = orderedGalleryUrlsFromRows(
+        imgs.map((i) => ({ url: i.url, position: i.position }))
+      );
+      const galleryImages = imgs.filter((i) => i.kind === "gallery").map((i) => i.url);
 
       return {
         ...p,
@@ -79,6 +86,7 @@ export async function GET() {
         cardImageUrl,
         fullImageUrl,
         galleryImages,
+        detailGalleryOrder,
         images: imgs,
         variants: vars,
       };
@@ -144,37 +152,24 @@ export async function POST(request: NextRequest) {
         })
         .returning();
 
-      const extraGallery = Array.from(
-        new Set(
-          (data.galleryImages ?? []).filter(
-            (url) => url !== data.fullImageUrl && url !== data.cardImageUrl
-          )
-        )
+      const detailOrder = uniqueUrlsPreserveOrder(
+        data.detailGalleryOrder ??
+          [
+            data.fullImageUrl || data.cardImageUrl,
+            data.cardImageUrl,
+            ...(data.galleryImages ?? []),
+          ].filter(Boolean)
       );
-
-      await tx.insert(productImages).values([
-        {
-          productId: productRow.id,
-          url: data.fullImageUrl,
-          altBn: `${data.nameBn} বিস্তারিত`,
-          kind: "full",
-          position: 0,
-        },
-        {
-          productId: productRow.id,
-          url: data.cardImageUrl,
-          altBn: data.nameBn,
-          kind: "card",
-          position: 1,
-        },
-        ...extraGallery.map((url, idx) => ({
-          productId: productRow.id,
-          url,
-          altBn: `${data.nameBn} গ্যালারি ${idx + 1}`,
-          kind: "gallery",
-          position: 2 + idx,
-        })),
-      ]);
+      const imageRows = buildProductImageRows(
+        productRow.id,
+        detailOrder,
+        data.cardImageUrl,
+        data.fullImageUrl || data.cardImageUrl,
+        data.nameBn
+      );
+      if (imageRows.length > 0) {
+        await tx.insert(productImages).values(imageRows);
+      }
 
       const skuPrefix = data.slug.replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase();
       for (const size of PRODUCT_SIZES) {

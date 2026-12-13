@@ -1,7 +1,9 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { cache } from "react";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
 import { categories, db, productImages, products, variants } from "@/server/db";
 import { getRedis, REDIS_KEYS, REDIS_TTL_SECONDS } from "@/server/redis";
+import { orderedGalleryUrlsFromRows } from "./image-order";
 import type { CatalogProductDto, CatalogVariantDto } from "./types";
 
 export interface CatalogFilterOptions {
@@ -210,6 +212,7 @@ export async function invalidateProductCache(slug?: string): Promise<void> {
     if (slug) {
       await withFastRedisTimeout(redis.del(REDIS_KEYS.product(slug)), 350);
     }
+    await withFastRedisTimeout(redis.del(REDIS_KEYS.catalogHydrated()), 350);
     const keys = await withFastRedisTimeout(
       redis.keys(`${REDIS_KEYS.productListPrefix()}*`),
       350
@@ -223,43 +226,67 @@ export async function invalidateProductCache(slug?: string): Promise<void> {
 }
 
 type HydratedCatalogEntry = CatalogProductDto & { searchKeywords: string };
-const CATALOG_MEMORY_TTL_MS = 10_000;
+const CATALOG_MEMORY_TTL_MS = 120_000;
 let catalogMemoryCache: { data: HydratedCatalogEntry[]; expiresAt: number } | null = null;
 
-async function loadHydratedCatalogList(): Promise<HydratedCatalogEntry[]> {
+async function loadHydratedCatalogListUncached(): Promise<HydratedCatalogEntry[]> {
   if (catalogMemoryCache && Date.now() < catalogMemoryCache.expiresAt) {
     return catalogMemoryCache.data;
   }
 
-  const [rows, imageRows, variantRows] = await Promise.all([
-    db
-      .select({
-        id: products.id,
-        referenceKey: products.referenceKey,
-        slug: products.slug,
-        categorySlug: categories.slug,
-        categoryNameBn: categories.nameBn,
-        nameBn: products.nameBn,
-        descriptionBn: products.descriptionBn,
-        price: products.price,
-        colorTags: products.colorTags,
-        searchKeywords: products.searchKeywords,
-        isNewArrival: products.isNewArrival,
-        isFeatured: products.isFeatured,
-        showInHero: products.showInHero,
-      })
-      .from(products)
-      .innerJoin(categories, eq(products.categoryId, categories.id))
-      .where(eq(products.isActive, true))
-      .orderBy(asc(products.createdAt)),
-    db.select().from(productImages).orderBy(asc(productImages.position)),
-    db.select().from(variants).orderBy(asc(variants.size)),
-  ]);
+  try {
+    const redis = getRedis();
+    const raw = await withFastRedisTimeout(redis.get(REDIS_KEYS.catalogHydrated()), 200);
+    if (raw) {
+      const parsed = JSON.parse(raw) as HydratedCatalogEntry[];
+      if (Array.isArray(parsed)) {
+        catalogMemoryCache = { data: parsed, expiresAt: Date.now() + CATALOG_MEMORY_TTL_MS };
+        return parsed;
+      }
+    }
+  } catch {
+    // Redis is optional; database remains source of truth.
+  }
+
+  const rows = await db
+    .select({
+      id: products.id,
+      referenceKey: products.referenceKey,
+      slug: products.slug,
+      categorySlug: categories.slug,
+      categoryNameBn: categories.nameBn,
+      nameBn: products.nameBn,
+      descriptionBn: products.descriptionBn,
+      price: products.price,
+      colorTags: products.colorTags,
+      searchKeywords: products.searchKeywords,
+      isNewArrival: products.isNewArrival,
+      isFeatured: products.isFeatured,
+      showInHero: products.showInHero,
+    })
+    .from(products)
+    .innerJoin(categories, eq(products.categoryId, categories.id))
+    .where(eq(products.isActive, true))
+    .orderBy(asc(products.createdAt));
 
   if (rows.length === 0) {
     catalogMemoryCache = { data: [], expiresAt: Date.now() + CATALOG_MEMORY_TTL_MS };
     return [];
   }
+
+  const productIds = rows.map((r) => r.id);
+  const [imageRows, variantRows] = await Promise.all([
+    db
+      .select()
+      .from(productImages)
+      .where(inArray(productImages.productId, productIds))
+      .orderBy(asc(productImages.position)),
+    db
+      .select()
+      .from(variants)
+      .where(inArray(variants.productId, productIds))
+      .orderBy(asc(variants.size)),
+  ]);
 
   const imagesByProduct = new Map<string, typeof imageRows>();
   for (const img of imageRows) {
@@ -284,7 +311,9 @@ async function loadHydratedCatalogList(): Promise<HydratedCatalogEntry[]> {
     const imgs = imagesByProduct.get(row.id) ?? [];
     const cardImg = imgs.find((i) => i.kind === "card") ?? imgs[0];
     const fullImg = imgs.find((i) => i.kind === "full") ?? imgs[0];
-    const galleryImages = Array.from(new Set(imgs.map((i) => i.url)));
+    const galleryImages = orderedGalleryUrlsFromRows(
+      imgs.map((i) => ({ url: i.url, position: i.position }))
+    );
     const prodVariants = sortVariants(variantsByProduct.get(row.id) ?? []);
     const inStock = prodVariants.some((v) => v.stock > 0);
 
@@ -311,8 +340,24 @@ async function loadHydratedCatalogList(): Promise<HydratedCatalogEntry[]> {
   });
 
   catalogMemoryCache = { data: hydrated, expiresAt: Date.now() + CATALOG_MEMORY_TTL_MS };
+  try {
+    const redis = getRedis();
+    void withFastRedisTimeout(
+      redis.set(
+        REDIS_KEYS.catalogHydrated(),
+        JSON.stringify(hydrated),
+        "EX",
+        REDIS_TTL_SECONDS.catalogHydrated
+      ),
+      250
+    ).catch(() => {});
+  } catch {
+    // Ignore Redis write failures.
+  }
   return hydrated;
 }
+
+const loadHydratedCatalogList = cache(loadHydratedCatalogListUncached);
 
 export async function getAllActiveProducts(
   filters: CatalogFilterOptions = {}
@@ -382,7 +427,9 @@ export async function getProductBySlug(
       .orderBy(asc(productImages.position));
     const cardImg = imgs.find((i) => i.kind === "card") ?? imgs[0];
     const fullImg = imgs.find((i) => i.kind === "full") ?? imgs[0];
-    const galleryImages = Array.from(new Set(imgs.map((i) => i.url)));
+    const galleryImages = orderedGalleryUrlsFromRows(
+      imgs.map((i) => ({ url: i.url, position: i.position }))
+    );
 
     cachedMeta = {
       id: row.id,
@@ -439,10 +486,24 @@ export async function getProductBySlug(
     showInHero: row.showInHero,
   };
 
-  const { items: categorySiblings } = await getAllActiveProducts({
-    category: row.categorySlug,
-  });
-  const related = categorySiblings.filter((p) => p.slug !== row.slug).slice(0, 4);
+  const catalog = await loadHydratedCatalogList();
+  const related = catalog
+    .filter((p) => p.categorySlug === row.categorySlug && p.slug !== row.slug)
+    .slice(0, 4);
 
   return { product, related };
+}
+
+export async function getProductsByIds(ids: string[]): Promise<CatalogProductDto[]> {
+  if (ids.length === 0) return [];
+  const unique = Array.from(new Set(ids));
+  const catalog = await loadHydratedCatalogList();
+  const byId = new Map(catalog.map((p) => [p.id, p]));
+  return unique
+    .map((id) => byId.get(id))
+    .filter((p): p is HydratedCatalogEntry => Boolean(p))
+    .map(({ searchKeywords: _kw, ...dto }) => {
+      void _kw;
+      return dto;
+    });
 }

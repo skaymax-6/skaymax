@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SkayMax
 
-## Getting Started
+Bengali-first fashion shop for premium Panjabi and Emirati Thobe. Next.js 16, PostgreSQL, Redis, one BullMQ worker.
 
-First, run the development server:
+## Run locally
 
 ```bash
+copy .env.example .env
+npm install
+npm run db:start
+npm run db:migrate
+npm run db:seed
+npm run db:seed-admin
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Shop: [http://localhost:3000](http://localhost:3000)  
+Admin: [http://localhost:3000/admin](http://localhost:3000/admin)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before `db:seed-admin`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Worker (SMS / alerts): `npm run worker:dev`
 
-## Learn More
+## Checks
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run typecheck
+npm run lint
+npm run test:run
+npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Playwright (`npm run test:e2e`) needs a built app or a running `npm run dev` on port 3000.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Business config (do not invent in code)
 
-## Deploy on Vercel
+| Setting | Where to change |
+|---|---|
+| Delivery fee Dhaka / outside | Admin → Delivery (seed default ৳120 / ৳120) |
+| Per-size stock | Admin → Products (`SEED_DEFAULT_STOCK=10` is **dev only**; `n5`/`n6` start at 0) |
+| SMS | `SMS_PROVIDER=custom` plus `SMS_API_URL` and `SMS_API_KEY` |
+| Phone OTP | `ENABLE_PHONE_OTP=true` when you want account login |
+| Courier | Steadfast keys in `.env`; leave empty for manual booking |
+| Analytics | `NEXT_PUBLIC_GA_MEASUREMENT_ID`, `NEXT_PUBLIC_META_PIXEL_ID`, `SENTRY_DSN` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Prices in seed: Panjabi ৳2,450 · Emirati Thobe ৳2,950. Sizes M–XXL.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Layout
+
+`src/app/(shop)` storefront · `src/app/(admin)/admin` admin · `src/app/api` routes · `worker/` queue · `drizzle/` migrations · `docs/SPEC.md` full spec.

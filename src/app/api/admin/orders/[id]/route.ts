@@ -101,3 +101,32 @@ export async function PATCH(
     return NextResponse.json({ error: "স্ট্যাটাস আপডেট করা যায়নি।" }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  _request: NextRequest,
+  context: RouteContext<"/api/admin/orders/[id]">
+) {
+  try {
+    await requireStaffOrAdmin();
+  } catch (err) {
+    return authErrorResponse(err) ?? NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await context.params;
+  if (!z.string().uuid().safeParse(id).success) {
+    return NextResponse.json({ error: "Invalid order ID" }, { status: 400 });
+  }
+
+  try {
+    const [existing] = await db.select({ id: orders.id }).from(orders).where(eq(orders.id, id)).limit(1);
+    if (!existing) {
+      return NextResponse.json({ error: "অর্ডার পাওয়া যায়নি।" }, { status: 404 });
+    }
+
+    await db.delete(orders).where(eq(orders.id, id));
+    return NextResponse.json({ deleted: true, id });
+  } catch (err) {
+    console.error("[Admin DELETE /api/admin/orders/[id]] Failed:", err);
+    return NextResponse.json({ error: "অর্ডার মুছে ফেলা যায়নি।" }, { status: 500 });
+  }
+}

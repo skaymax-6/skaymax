@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { AdminSectionGate } from "@/components/admin/AdminSectionGate";
 
 const LEGACY_VIEW_REDIRECTS: Record<string, string> = {
@@ -9,7 +10,7 @@ const LEGACY_VIEW_REDIRECTS: Record<string, string> = {
   oos: "/admin/low-stock",
 };
 
-export default async function AdminProductsPage({
+async function AdminProductsRedirect({
   searchParams,
 }: {
   searchParams: Promise<{ view?: string }>;
@@ -19,4 +20,16 @@ export default async function AdminProductsPage({
     redirect(LEGACY_VIEW_REDIRECTS[sp.view]);
   }
   return <AdminSectionGate section="all" />;
+}
+
+export default function AdminProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#f4f2ee]" />}>
+      <AdminProductsRedirect searchParams={searchParams} />
+    </Suspense>
+  );
 }

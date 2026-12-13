@@ -89,3 +89,15 @@
 - [x] Homepage & Brand Experience Upgrade: added `BrandMarquee.tsx` ribbon, interactive `ColorShowcase.tsx` palette studio, redesigned `/products` + `CatalogExplorer.tsx` (animated underline category tabs, color dot swatches, 4-column studio lookbook grid), luxury `about/page.tsx` (atelier story, craft photos, metrics strip, 4 pillars), flagship `contact/page.tsx` + `ContactConciergeClient.tsx` (direct channels + WhatsApp concierge form), and cohesive dark-header `InfoPageShell.tsx`.
 - [x] Mobile Native App Experience (100% Responsive): added 5-tab frosted `MobileBottomNav.tsx` (`হোম`, `কালেকশন`, `ব্যাগ`, `ট্র্যাক`, `অ্যাকাউন্ট`) with safe-area padding (`(shop)/layout.tsx`), aligned `FloatingSupport.tsx` & PDP sticky quick-order bar cleanly above bottom nav, fixed hero card auto-cycle & mobile framing (`HeroBannerSlider.tsx`), enabled global `overflow-x: clip` + `touch-action: manipulation` (`globals.css`), polished `AdminShell.tsx` mobile nav, and added mobile viewport overflow E2E assertion (`tests/e2e/shop.spec.ts`).
 - [x] Luxury Hover Quick-Action Bar: added glass obsidian pill `ProductCardHoverBar.tsx` with `কার্ট` + English `Buy Now` gliding up cleanly on card hover (size box clutter removed), clean direct-to-detail click on `HangerRailSection.tsx` (overlay text removed), designer rounded size pills (`ProductDetailClient.tsx`, `CatalogExplorer.tsx`), and English `Buy Now` CTAs.
+
+## Gap fixes (spec honesty, districts, SMS, CI)
+
+- [x] Replaced the short district dropdown with all **64** Bangladesh districts (`src/lib/config/districts.ts`); removed the fake “অন্যান্য জেলা” catch-all.
+- [x] Documented delivery ৳120/৳120 as the **Admin-editable store default** (not a hidden invented checkout amount). Live checkout still reads CMS, never the browser.
+- [x] Wired `SMS_PROVIDER=custom` to `HttpSmsProvider` (`SMS_API_URL` + `SMS_API_KEY`); console remains the default. Phone OTP stays off.
+- [x] Removed Lenis (extra shop JS). Motion still honors `prefers-reduced-motion`. Native CSS smooth scroll kept.
+- [x] Added shadcn `components.json` plus `Input` / `Label` primitives beside the existing `Button`.
+- [x] Replaced the default create-next-app README with SkayMax run/config docs.
+- [x] CI now seeds admin, installs Chromium, and runs Playwright after build.
+- [ ] Real per-size stock and a production SMS/courier vendor still need owner values in Admin / `.env` — not inventable in code.
+- [ ] R2 CDN, Sentry, GA4, and Meta Pixel stay optional until credentials are provided.
