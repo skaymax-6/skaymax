@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { eq } from "drizzle-orm";
+import { listPublishedCollectionsForSitemap } from "@/features/shop-collections/queries";
 import { db, landingPages, products } from "@/server/db";
 import referenceCatalog from "@/server/db/reference-catalog.json";
 
@@ -68,5 +69,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     landingEntries = [];
   }
 
-  return [...staticEntries, ...productEntries, ...landingEntries];
+  let collectionEntries: MetadataRoute.Sitemap = [];
+  try {
+    const collectionRows = await listPublishedCollectionsForSitemap();
+    collectionEntries = collectionRows.map((row) => ({
+      url: `${baseUrl}/c/${row.slug}`,
+      lastModified: row.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    }));
+  } catch {
+    collectionEntries = [];
+  }
+
+  return [...staticEntries, ...productEntries, ...landingEntries, ...collectionEntries];
 }

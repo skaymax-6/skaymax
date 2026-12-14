@@ -10,6 +10,7 @@ import {
   Clock,
   CloudUpload,
   Crown,
+  FolderKanban,
   Layers,
   LayoutTemplate,
   Package,
@@ -227,6 +228,13 @@ async function AdminDashboardContent() {
       count: productStats.hero,
       sub: "Home slider cards",
       icon: Star,
+    },
+    {
+      href: "/admin/collections",
+      label: "Shop Collections",
+      count: "+",
+      sub: "Create pages like Shirt, Eid drop + navbar",
+      icon: FolderKanban,
     },
     {
       href: "/admin/landing-pages",

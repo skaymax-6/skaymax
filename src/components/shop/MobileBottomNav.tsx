@@ -2,18 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 import { motion, MotionConfig } from "motion/react";
 import { Grid2X2, Home, PackageSearch, ShoppingBag, User } from "lucide-react";
 import { useCartStore } from "@/features/cart/store";
 import { toBnDigits } from "@/lib/money";
-import { CartDrawer } from "./CartDrawer";
 
 export function MobileBottomNav() {
   const pathname = usePathname();
   const items = useCartStore((s) => s.items);
+  const openDrawer = useCartStore((s) => s.openDrawer);
   const totalQty = items.reduce((sum, item) => sum + item.qty, 0);
-  const [cartOpen, setCartOpen] = useState(false);
 
   const tabs = [
     {
@@ -73,10 +71,9 @@ export function MobileBottomNav() {
             );
           })}
 
-          {/* Center Bag / Cart Drawer Trigger */}
           <button
             type="button"
-            onClick={() => setCartOpen(true)}
+            onClick={() => openDrawer()}
             aria-label="মোবাইল কার্ট"
             className="relative flex h-full cursor-pointer flex-col items-center justify-center gap-1 text-[11px] leading-none font-semibold text-[var(--peach-ink)] active:scale-95"
           >
@@ -116,8 +113,6 @@ export function MobileBottomNav() {
           })}
         </div>
       </nav>
-
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </MotionConfig>
   );
 }

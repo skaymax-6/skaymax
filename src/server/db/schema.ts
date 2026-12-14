@@ -312,3 +312,30 @@ export const landingPages = pgTable(
     index("landing_pages_status_idx").on(table.status),
   ]
 );
+
+/** Admin-created merchandising pages (shirts, seasonal drops, etc.) shown on storefront + nav. */
+export const shopCollections = pgTable(
+  "shop_collections",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    nameBn: text("name_bn").notNull().default(""),
+    descriptionBn: text("description_bn").notNull().default(""),
+    status: text("status").notNull().default("draft"),
+    showInNav: boolean("show_in_nav").notNull().default(true),
+    navLabel: text("nav_label").notNull().default(""),
+    navOrder: integer("nav_order").notNull().default(100),
+    heroImageUrl: text("hero_image_url").notNull().default(""),
+    seoTitle: text("seo_title").notNull().default(""),
+    seoDescription: text("seo_description").notNull().default(""),
+    productIds: uuid("product_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("shop_collections_status_check", sql`${table.status} IN ('draft', 'published')`),
+    index("shop_collections_status_idx").on(table.status),
+    index("shop_collections_nav_idx").on(table.showInNav, table.navOrder),
+  ]
+);

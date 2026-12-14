@@ -8,6 +8,9 @@ import type { CartItem } from "./types";
 interface CartState {
   items: CartItem[];
   lastAddedAt: number;
+  isDrawerOpen: boolean;
+  openDrawer: () => void;
+  closeDrawer: () => void;
   addItem: (item: Omit<CartItem, "qty"> & { qty?: number }) => void;
   updateQty: (variantId: string, qty: number) => void;
   removeItem: (variantId: string) => void;
@@ -19,6 +22,9 @@ export const useCartStore = create<CartState>()(
     (set) => ({
       items: [],
       lastAddedAt: 0,
+      isDrawerOpen: false,
+      openDrawer: () => set({ isDrawerOpen: true }),
+      closeDrawer: () => set({ isDrawerOpen: false }),
       addItem: (incoming) =>
         set((state) => {
           const addQty = Math.max(1, incoming.qty ?? 1);
@@ -30,7 +36,7 @@ export const useCartStore = create<CartState>()(
                   : i
               )
             : [...state.items, { ...incoming, qty: addQty }];
-          return { items, lastAddedAt: Date.now() };
+          return { items, lastAddedAt: Date.now(), isDrawerOpen: true };
         }),
       updateQty: (variantId, qty) =>
         set((state) => ({

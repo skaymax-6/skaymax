@@ -11,6 +11,7 @@ import {
   Crown,
   ExternalLink,
   FileText,
+  FolderKanban,
   Layers,
   LayoutDashboard,
   LayoutTemplate,
@@ -50,6 +51,7 @@ const OVERVIEW_NAV: NavEntry[] = [
 
 const CATALOG_NAV: NavEntry[] = [
   { href: "/admin/products", label: "All Products", matchPath: "/admin/products", icon: Package },
+  { href: "/admin/collections", label: "Shop Collections", matchPath: "/admin/collections", icon: FolderKanban },
   { href: "/admin/new-arrivals", label: "New Arrivals", matchPath: "/admin/new-arrivals", icon: Sparkles },
   { href: "/admin/panjabi", label: "Signature Panjabi", matchPath: "/admin/panjabi", icon: Layers },
   { href: "/admin/emirati-thobe", label: "Emirati Thobe", matchPath: "/admin/emirati-thobe", icon: Crown },
@@ -77,10 +79,12 @@ function SidebarNavGroups({
   isCompact,
   onNavigate,
   pathname,
+  customCollections,
 }: {
   isCompact: boolean;
   onNavigate?: () => void;
   pathname: string;
+  customCollections: { id: string; name: string; slug: string; status: string }[];
 }) {
   const renderGroup = (heading: string, items: NavEntry[]) => (
     <div className="space-y-1">
@@ -122,6 +126,50 @@ function SidebarNavGroups({
     <nav aria-label="Admin Navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {renderGroup("Command Center", OVERVIEW_NAV)}
       {renderGroup("Catalog & Placements", CATALOG_NAV)}
+
+      {customCollections.length > 0 && (
+        <div className="space-y-1">
+          {!isCompact && (
+            <p className="mb-1.5 px-3 font-[family-name:var(--font-head)] text-[10px] font-bold tracking-[0.2em] text-[#9e958d] uppercase">
+              Your Collections
+            </p>
+          )}
+          {customCollections.map((c) => {
+            const href = `/admin/collections?edit=${c.id}`;
+            const active = pathname.startsWith("/admin/collections");
+            return (
+              <Link
+                key={c.id}
+                href={href}
+                onClick={onNavigate}
+                title={isCompact ? c.name : undefined}
+                className={`group flex items-center gap-3 rounded-xl px-3 py-2 font-[family-name:var(--font-head)] text-[13px] font-semibold transition-all ${
+                  isCompact ? "justify-center" : ""
+                } ${
+                  active
+                    ? "bg-white/10 text-white"
+                    : "text-[#cfc8c3] hover:bg-white/8 hover:text-white"
+                }`}
+              >
+                <Layers
+                  className={`h-[17px] w-[17px] shrink-0 ${
+                    c.status === "published" ? "text-[var(--orange)]" : "text-[#9e958d]"
+                  }`}
+                />
+                {!isCompact && (
+                  <span className="truncate">
+                    {c.name}
+                    {c.status !== "published" ? (
+                      <span className="ml-1 text-[10px] text-[#9e958d]">draft</span>
+                    ) : null}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
       {renderGroup("Storefront & System", SYSTEM_NAV)}
 
       {/* Storefront Quick Links */}
@@ -173,6 +221,26 @@ function SidebarNavGroups({
           </span>
           {!isCompact && <ExternalLink className="h-3.5 w-3.5 text-[#9e958d]" />}
         </Link>
+        {customCollections
+          .filter((c) => c.status === "published")
+          .slice(0, 6)
+          .map((c) => (
+            <Link
+              key={`live-${c.id}`}
+              href={`/c/${c.slug}`}
+              target="_blank"
+              title={isCompact ? c.name : undefined}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-[#cfc8c3] transition-colors hover:bg-white/8 hover:text-white ${
+                isCompact ? "justify-center" : "justify-between"
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <Layers className="h-4 w-4 shrink-0 text-[#b8b0a7]" />
+                {!isCompact && <span className="truncate">{c.name}</span>}
+              </span>
+              {!isCompact && <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#9e958d]" />}
+            </Link>
+          ))}
       </div>
     </nav>
   );
@@ -183,8 +251,35 @@ export function AdminShell({ actor, children }: AdminShellProps) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [customCollections, setCustomCollections] = useState<
+    { id: string; name: string; slug: string; status: string }[]
+  >([]);
   const activeEntry =
     ALL_NAV_ENTRIES.find((item) => isNavEntryActive(item, pathname)) ?? OVERVIEW_NAV[0];
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/admin/collections")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          collections?: { id: string; name: string; nameBn?: string; slug: string; status: string }[];
+        };
+        if (!alive) return;
+        setCustomCollections(
+          (data.collections ?? []).map((c) => ({
+            id: c.id,
+            name: c.nameBn || c.name,
+            slug: c.slug,
+            status: c.status,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -243,7 +338,12 @@ export function AdminShell({ actor, children }: AdminShellProps) {
         )}
       </div>
 
-      <SidebarNavGroups isCompact={isCompact} onNavigate={onNavigate} pathname={pathname} />
+      <SidebarNavGroups
+        isCompact={isCompact}
+        onNavigate={onNavigate}
+        pathname={pathname}
+        customCollections={customCollections}
+      />
 
       {/* Bottom Actor Profile & Logout */}
       <div className="border-t border-white/10 p-3">

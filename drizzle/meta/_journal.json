@@ -50,6 +50,13 @@
       "when": 1797204000000,
       "tag": "0006_landing_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797350000000,
+      "tag": "0007_shop_collections",
+      "breakpoints": true
     }
   ]
 }

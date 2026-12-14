@@ -11,15 +11,31 @@ import { formatBdtBn } from "@/lib/money";
 import { useCartStore } from "@/features/cart/store";
 import type { CatalogProductDto } from "@/features/catalog/types";
 import type { StorefrontCmsConfig } from "@/features/cms/schema";
-import { CartDrawer } from "./CartDrawer";
 import { ThemeToggle } from "./ThemeToggle";
+
+export interface ShopNavCollectionLink {
+  slug: string;
+  navLabel: string;
+}
 
 interface ShopHeaderProps {
   cms?: StorefrontCmsConfig;
+  navCollections?: ShopNavCollectionLink[];
 }
 
-function ShopDesktopNavLinks({ activePathname }: { activePathname: string | null }) {
-  const links = [
+function ShopDesktopNavLinks({
+  activePathname,
+  navCollections = [],
+}: {
+  activePathname: string | null;
+  navCollections?: ShopNavCollectionLink[];
+}) {
+  const links: Array<{
+    href: string;
+    label: string;
+    active: boolean;
+    dot?: boolean;
+  }> = [
     { href: "/#collection", label: "Collection", active: activePathname === "/" },
     {
       href: "/new-arrivals",
@@ -27,8 +43,21 @@ function ShopDesktopNavLinks({ activePathname }: { activePathname: string | null
       active: Boolean(activePathname?.startsWith("/new-arrivals")),
       dot: true,
     },
-    { href: "/products?category=panjabi", label: "All Panjabi", active: activePathname === "/products" },
-    { href: "/products?category=emirati-thobe", label: "Emirati Thobe", active: false },
+    {
+      href: "/products?category=panjabi",
+      label: "All Panjabi",
+      active: activePathname === "/products",
+    },
+    {
+      href: "/products?category=emirati-thobe",
+      label: "Emirati Thobe",
+      active: false,
+    },
+    ...navCollections.map((c) => ({
+      href: `/c/${c.slug}`,
+      label: c.navLabel,
+      active: Boolean(activePathname?.startsWith(`/c/${c.slug}`)),
+    })),
     {
       href: "/about",
       label: "About Us",
@@ -80,12 +109,18 @@ function ShopDesktopNavLinks({ activePathname }: { activePathname: string | null
   );
 }
 
-function ShopDesktopNavWithPathname() {
+function ShopDesktopNavWithPathname({
+  navCollections,
+}: {
+  navCollections?: ShopNavCollectionLink[];
+}) {
   const pathname = usePathname();
-  return <ShopDesktopNavLinks activePathname={pathname} />;
+  return (
+    <ShopDesktopNavLinks activePathname={pathname} navCollections={navCollections} />
+  );
 }
 
-export function ShopHeader({ cms }: ShopHeaderProps) {
+export function ShopHeader({ cms, navCollections = [] }: ShopHeaderProps) {
   const phoneDisplay = cms?.phoneDisplay ?? STORE_INFO.phoneDisplay;
   const whatsappNumber = cms?.whatsappNumber ?? STORE_INFO.whatsappNumber;
   const router = useRouter();
@@ -99,7 +134,7 @@ export function ShopHeader({ cms }: ShopHeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [accOpen, setAccOpen] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
+  const openDrawer = useCartStore((s) => s.openDrawer);
 
   const searchRef = useRef<HTMLDivElement>(null);
   const accRef = useRef<HTMLDivElement>(null);
@@ -282,7 +317,7 @@ export function ShopHeader({ cms }: ShopHeaderProps) {
 
           <button
             type="button"
-            onClick={() => setCartOpen(true)}
+            onClick={() => openDrawer()}
             aria-label="Cart"
             className="relative flex cursor-pointer items-center gap-2 text-left text-[var(--peach-ink)] transition-opacity hover:opacity-80"
           >
@@ -381,8 +416,8 @@ export function ShopHeader({ cms }: ShopHeaderProps) {
         </div>
       </div>
 
-      <Suspense fallback={<ShopDesktopNavLinks activePathname={null} />}>
-        <ShopDesktopNavWithPathname />
+      <Suspense fallback={<ShopDesktopNavLinks activePathname={null} navCollections={navCollections} />}>
+        <ShopDesktopNavWithPathname navCollections={navCollections} />
       </Suspense>
       <MotionConfig reducedMotion="user">
         <motion.div
@@ -391,7 +426,6 @@ export function ShopHeader({ cms }: ShopHeaderProps) {
           className="h-[2.5px] w-full bg-gradient-to-r from-[var(--orange)] via-[#ffb258] to-[var(--red)]"
         />
       </MotionConfig>
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </header>
   );
 }
