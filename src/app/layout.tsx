@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import {
   Cormorant_Garamond,
   Hind_Siliguri,
   Montserrat,
   Noto_Sans_Bengali,
 } from "next/font/google";
-import { connection } from "next/server";
-import { AnalyticsScripts } from "@/components/analytics/AnalyticsScripts";
-import { getAnalyticsSettings } from "@/features/analytics/queries";
+import { AnalyticsScriptsLoader } from "@/components/analytics/AnalyticsScriptsLoader";
 import "./globals.css";
 
 const montserrat = Montserrat({
@@ -108,10 +107,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  await connection();
-  const analytics = await getAnalyticsSettings();
-
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="bn"
@@ -119,7 +115,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         {children}
-        <AnalyticsScripts config={analytics} />
+        <Suspense fallback={null}>
+          <AnalyticsScriptsLoader />
+        </Suspense>
       </body>
     </html>
   );
