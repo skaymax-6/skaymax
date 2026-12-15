@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { listPublishedCollectionsForSitemap } from "@/features/shop-collections/queries";
 import { db, landingPages, products } from "@/server/db";
 import referenceCatalog from "@/server/db/reference-catalog.json";
@@ -40,7 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const rows = await db
       .select({ slug: products.slug })
       .from(products)
-      .where(eq(products.isActive, true));
+      .where(and(eq(products.isActive, true), eq(products.isLandingOnly, false)));
     productSlugs = rows.map((r) => r.slug);
   } catch {
     productSlugs = referenceCatalog.products.map((p) => p.slug);
@@ -56,15 +56,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let landingEntries: MetadataRoute.Sitemap = [];
   try {
     const lpRows = await db
-      .select({ slug: landingPages.slug, updatedAt: landingPages.updatedAt })
+      .select({
+        slug: landingPages.slug,
+        updatedAt: landingPages.updatedAt,
+        content: landingPages.content,
+      })
       .from(landingPages)
       .where(eq(landingPages.status, "published"));
-    landingEntries = lpRows.map((row) => ({
-      url: `${baseUrl}/lp/${row.slug}`,
-      lastModified: row.updatedAt,
-      changeFrequency: "weekly" as const,
-      priority: 0.75,
-    }));
+    landingEntries = lpRows.map((row) => {
+      const content =
+        typeof row.content === "object" && row.content !== null
+          ? (row.content as { heroImageUrl?: string; secondaryImageUrl?: string })
+          : {};
+      const images = [content.heroImageUrl, content.secondaryImageUrl]
+        .filter((u): u is string => Boolean(u && u.trim()))
+        .map((u) => (u.startsWith("http") ? u : `${baseUrl}${u.startsWith("/") ? "" : "/"}${u}`));
+      return {
+        url: `${baseUrl}/lp/${row.slug}`,
+        lastModified: row.updatedAt,
+        changeFrequency: "daily" as const,
+        priority: 0.9,
+        ...(images.length > 0 ? { images } : {}),
+      };
+    });
   } catch {
     landingEntries = [];
   }

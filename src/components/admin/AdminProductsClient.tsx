@@ -46,6 +46,7 @@ interface AdminProduct {
   isNewArrival: boolean;
   isFeatured: boolean;
   showInHero: boolean;
+  isLandingOnly?: boolean;
   cardImageUrl: string;
   fullImageUrl: string;
   galleryImages?: string[];
@@ -305,6 +306,7 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
           isNewArrival: product.isNewArrival,
           isFeatured: product.isFeatured,
           showInHero: product.showInHero,
+          isLandingOnly: Boolean(product.isLandingOnly),
           cardImageUrl: product.cardImageUrl,
           fullImageUrl: product.fullImageUrl,
           galleryImages: extrasFromDetailOrder(
@@ -1118,13 +1120,19 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                       {product.categorySlug === "emirati-thobe" ? "Emirati Thobe" : "Panjabi"} ·{" "}
                       {formatBdtEn(product.price)}
                     </span>
-                    <Link
-                      href={`/products/${product.slug}`}
-                      target="_blank"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#9c4c00] hover:underline"
-                    >
-                      Live View <ExternalLink className="h-3 w-3" />
-                    </Link>
+                    {product.isLandingOnly ? (
+                      <span className="rounded-full bg-[#141414] px-2 py-0.5 text-[10px] font-bold text-[var(--orange)]">
+                        LP-only · মেইন সাইটে নেই
+                      </span>
+                    ) : (
+                      <Link
+                        href={`/products/${product.slug}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#9c4c00] hover:underline"
+                      >
+                        Live View <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    )}
                   </div>
 
                   {/* Description & Color Tags */}
@@ -1194,6 +1202,16 @@ export function AdminProductsClient({ section = "all" }: AdminProductsClientProp
                         }
                       />
                       Hero Slider
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-1.5 text-[#9c4c00]">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(product.isLandingOnly)}
+                        onChange={(e) =>
+                          updateLocalProduct(product.id, { isLandingOnly: e.target.checked })
+                        }
+                      />
+                      LP-only (মেইন সাইটে লুকাও)
                     </label>
                   </div>
 

@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { invalidateProductCache } from "@/features/catalog/queries";
 import { resolveLiveDeliveryFee } from "@/features/cms/queries";
+import { getLandingPageBySlug } from "@/features/landing-pages/queries";
+import { resolveLandingOfferPrice } from "@/features/landing-pages/schema";
 import type { OrderStatus } from "@/lib/config/business";
 import { computeOrderTotals } from "@/lib/money";
 import type { CreateOrderInput, TrackOrderInput } from "@/lib/validation";
@@ -172,6 +174,27 @@ export async function createOrderAtomic(
 
   const normalizedItems = normalizeOrderItemsInput(input.items);
 
+  let landingCtx: {
+    name: string;
+    allowedProductIds: Set<string>;
+    offers: import("@/features/landing-pages/schema").LandingProductOffer[];
+  } | null = null;
+  if (input.landingSlug) {
+    const landing = await getLandingPageBySlug(input.landingSlug);
+    if (!landing) {
+      throw new OrderError(
+        "VARIANT_NOT_FOUND",
+        404,
+        "ল্যান্ডিং পেজ পাওয়া যায়নি বা পাবলিশ করা নেই।"
+      );
+    }
+    landingCtx = {
+      name: landing.name,
+      allowedProductIds: new Set(landing.productIds),
+      offers: landing.content.productOffers ?? [],
+    };
+  }
+
   const createdOrder = await db.transaction(async (tx) => {
     const existingInTx = await tx
       .select({ id: orders.id })
@@ -195,6 +218,7 @@ export async function createOrderAtomic(
       const [variantMeta] = await tx
         .select({
           variantId: variants.id,
+          productId: products.id,
           size: variants.size,
           stock: variants.stock,
           productNameBn: products.nameBn,
@@ -212,6 +236,22 @@ export async function createOrderAtomic(
           404,
           "নির্বাচিত পণ্য বা সাইজ পাওয়া যায়নি।"
         );
+      }
+
+      let unitPrice = variantMeta.price;
+      if (landingCtx) {
+        if (!landingCtx.allowedProductIds.has(variantMeta.productId)) {
+          throw new OrderError(
+            "VARIANT_NOT_FOUND",
+            400,
+            "এই পণ্য এই ল্যান্ডিং অ্যাডে নেই।"
+          );
+        }
+        unitPrice = resolveLandingOfferPrice(
+          variantMeta.productId,
+          variantMeta.price,
+          landingCtx.offers
+        ).price;
       }
 
       const [updatedVariant] = await tx
@@ -236,14 +276,19 @@ export async function createOrderAtomic(
         variantId: variantMeta.variantId,
         nameSnapshot: variantMeta.productNameBn,
         sizeSnapshot: variantMeta.size,
-        unitPrice: variantMeta.price,
+        unitPrice,
         qty: reqItem.qty,
       });
     }
 
     const totals = computeOrderTotals(lineItemsToInsert, deliveryConfig.amount);
 
-    const paymentMethod = input.orderChannel === "whatsapp" ? "whatsapp_cod" : "cod";
+    const paymentMethod =
+      input.orderChannel === "whatsapp"
+        ? "whatsapp_cod"
+        : input.orderChannel === "landing"
+          ? "landing_cod"
+          : "cod";
 
     const [insertedOrder] = await tx
       .insert(orders)
@@ -276,7 +321,9 @@ export async function createOrderAtomic(
     const channelPrefix =
       input.orderChannel === "whatsapp"
         ? "WhatsApp ডিরেক্ট অর্ডার গ্রহণ করা হয়েছে (COD)"
-        : "অর্ডার গ্রহণ করা হয়েছে (COD)";
+        : input.orderChannel === "landing"
+          ? `অ্যাড ল্যান্ডিং অর্ডার (${landingCtx?.name ?? input.landingSlug}) — COD`
+          : "অর্ডার গ্রহণ করা হয়েছে (COD)";
     const feeNote = deliveryConfig.isConfigured
       ? `${channelPrefix}।`
       : `${channelPrefix}; ডেলিভারি চার্জ কনফার্মেশনের সময় জানানো হবে।`;

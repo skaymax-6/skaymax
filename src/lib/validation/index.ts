@@ -30,7 +30,15 @@ export const createOrderSchema = z.object({
   address: z.string().trim().min(5, "পূর্ণ ঠিকানা লিখুন (বাসা/রোড/এলাকা)।").max(500),
   district: z.string().trim().min(2, "জেলার নাম লিখুন।").max(80),
   idempotencyKey: z.string().uuid(),
-  orderChannel: z.enum(["web", "whatsapp"]).optional(),
+  orderChannel: z.enum(["web", "whatsapp", "landing"]).optional(),
+  /** Published landing slug — allows admin LP-only offer prices on this order. */
+  landingSlug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .optional(),
   items: z.array(orderItemInputSchema).min(1, "কমপক্ষে একটি পণ্য যোগ করুন।").max(20),
 });
 

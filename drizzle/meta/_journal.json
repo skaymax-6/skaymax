@@ -57,6 +57,13 @@
       "when": 1797350000000,
       "tag": "0007_shop_collections",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0008_landing_only_products",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,8 @@ const createProductSchema = z.object({
   isNewArrival: z.boolean().optional().default(true),
   isFeatured: z.boolean().optional().default(false),
   showInHero: z.boolean().optional().default(true),
+  /** Hidden from main shop — only attachable to ad landing pages. */
+  isLandingOnly: z.boolean().optional().default(false),
   stockBySize: z.record(z.enum(PRODUCT_SIZES), z.coerce.number().int().min(0)).optional(),
 });
 
@@ -58,6 +60,7 @@ export async function GET() {
         isNewArrival: products.isNewArrival,
         isFeatured: products.isFeatured,
         showInHero: products.showInHero,
+        isLandingOnly: products.isLandingOnly,
         isActive: products.isActive,
         createdAt: products.createdAt,
       })
@@ -145,9 +148,10 @@ export async function POST(request: NextRequest) {
           price: data.price,
           colorTags: data.colorTags,
           searchKeywords: data.searchKeywords,
-          isNewArrival: data.isNewArrival,
-          isFeatured: data.isFeatured,
-          showInHero: data.showInHero,
+          isNewArrival: data.isLandingOnly ? false : data.isNewArrival,
+          isFeatured: data.isLandingOnly ? false : data.isFeatured,
+          showInHero: data.isLandingOnly ? false : data.showInHero,
+          isLandingOnly: data.isLandingOnly,
           isActive: data.isActive,
         })
         .returning();

@@ -4,9 +4,12 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { LandingPageView } from "@/components/shop/LandingPageView";
 import { getProductsByIds } from "@/features/catalog/queries";
-import { getStorefrontCms } from "@/features/cms/queries";
+import { getLiveDeliveryFeeConfig, getStorefrontCms } from "@/features/cms/queries";
 import { getLandingPageBySlug } from "@/features/landing-pages/queries";
-import { getSiteUrl } from "@/app/sitemap";
+import {
+  buildLandingJsonLd,
+  buildLandingMetadata,
+} from "@/features/landing-pages/seo";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -17,30 +20,26 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   try {
     const page = await getLandingPageBySlug(slug);
-    if (!page) return { title: "Landing" };
-    const title = page.seoTitle || page.content.headline || page.name;
-    const description = page.seoDescription || page.content.subheadline;
-    return {
-      title: { absolute: title },
-      description,
-      openGraph: {
-        title,
-        description,
-        url: `${getSiteUrl()}/lp/${page.slug}`,
-        images: page.content.heroImageUrl ? [{ url: page.content.heroImageUrl }] : undefined,
-      },
-    };
+    if (!page) {
+      return {
+        title: "Landing",
+        robots: { index: false, follow: false },
+      };
+    }
+    return buildLandingMetadata(page);
   } catch {
-    return { title: "Landing" };
+    return {
+      title: "Landing",
+      robots: { index: false, follow: false },
+    };
   }
 }
 
 function LandingPageSkeleton() {
   return (
-    <div
-      aria-hidden
-      className="mx-auto min-h-[70vh] w-full max-w-6xl animate-pulse bg-[#ece3d8]"
-    />
+    <div className="flex min-h-dvh items-center justify-center bg-[var(--peach-bg)]">
+      <div className="h-36 w-36 animate-pulse rounded-full bg-[var(--peach-line)]" />
+    </div>
   );
 }
 
@@ -55,12 +54,28 @@ async function LandingPageContent({ params }: PageProps) {
   }
   if (!page) notFound();
 
-  const [products, cms] = await Promise.all([
-    getProductsByIds(page.productIds),
+  const [products, cms, deliveryFees] = await Promise.all([
+    getProductsByIds(page.productIds, { includeLandingOnly: true }),
     getStorefrontCms(),
+    getLiveDeliveryFeeConfig(),
   ]);
 
-  return <LandingPageView page={page} products={products} cms={cms} />;
+  const jsonLd = buildLandingJsonLd(page, products);
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <LandingPageView
+        page={page}
+        products={products}
+        cms={cms}
+        deliveryFees={deliveryFees}
+      />
+    </>
+  );
 }
 
 export default function PublicLandingPage(props: PageProps) {

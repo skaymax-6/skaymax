@@ -56,6 +56,13 @@ export const metadata: Metadata = {
     "Emirati Thobe",
     "Bangladesh Panjabi",
   ],
+  icons: {
+    icon: [
+      { url: "/images/logo/skaymax-mark.png", type: "image/png", sizes: "1024x1024" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
+  },
   openGraph: {
     type: "website",
     locale: "bn_BD",
@@ -64,6 +71,12 @@ export const metadata: Metadata = {
     description:
       "কলার ও কাফে আলাদা টেক্সচারের কনট্রাস্ট। সারা বাংলাদেশে ক্যাশ অন ডেলিভারি।",
     images: [
+      {
+        url: "/images/logo/skaymax-logo.png",
+        width: 621,
+        height: 177,
+        alt: "SkayMax",
+      },
       {
         url: "/images/products/n1-full.webp",
         width: 1000,
@@ -75,7 +88,21 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "SkayMax | প্রিমিয়াম পাঞ্জাবি ও ইমিরাতি থোব",
-    images: ["/images/products/n1-full.webp"],
+    images: ["/images/logo/skaymax-logo.png"],
+  },
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
   },
 };
 

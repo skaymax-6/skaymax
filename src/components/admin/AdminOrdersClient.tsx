@@ -271,7 +271,11 @@ export function AdminOrdersClient() {
       [
         `#${o.orderNo}`,
         o.status,
-        o.paymentMethod === "whatsapp_cod" ? "WhatsApp COD" : "Web COD",
+        o.paymentMethod === "whatsapp_cod"
+          ? "WhatsApp COD"
+          : o.paymentMethod === "landing_cod"
+            ? "Landing COD"
+            : "Web COD",
         o.customerName,
         o.phone,
         o.district,
@@ -409,6 +413,11 @@ export function AdminOrdersClient() {
                     {order.paymentMethod === "whatsapp_cod" && (
                       <span className="rounded-full bg-[#25d366]/20 px-2.5 py-0.5 text-xs font-bold text-[#085c27]">
                         WhatsApp Order
+                      </span>
+                    )}
+                    {order.paymentMethod === "landing_cod" && (
+                      <span className="rounded-full bg-[#fff5eb] px-2.5 py-0.5 text-xs font-bold text-[#9c4c00]">
+                        Landing Ad Order
                       </span>
                     )}
                     {order.restockedAt && (

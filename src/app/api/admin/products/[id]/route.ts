@@ -19,6 +19,7 @@ const patchProductSchema = z.object({
   isNewArrival: z.boolean().optional(),
   isFeatured: z.boolean().optional(),
   showInHero: z.boolean().optional(),
+  isLandingOnly: z.boolean().optional(),
   colorTags: z.array(z.string().trim().min(1)).optional(),
   searchKeywords: z.string().trim().max(300).optional(),
   cardImageUrl: z.string().trim().min(1).optional(),
@@ -89,6 +90,7 @@ export async function PATCH(
           ...(data.isNewArrival !== undefined ? { isNewArrival: data.isNewArrival } : {}),
           ...(data.isFeatured !== undefined ? { isFeatured: data.isFeatured } : {}),
           ...(data.showInHero !== undefined ? { showInHero: data.showInHero } : {}),
+          ...(data.isLandingOnly !== undefined ? { isLandingOnly: data.isLandingOnly } : {}),
           ...(data.colorTags !== undefined ? { colorTags: data.colorTags } : {}),
           ...(data.searchKeywords !== undefined ? { searchKeywords: data.searchKeywords } : {}),
         })

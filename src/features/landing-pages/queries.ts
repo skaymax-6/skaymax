@@ -30,15 +30,21 @@ export interface LandingPageRecord {
 }
 
 function hydrate(row: typeof landingPages.$inferSelect): LandingPageRecord {
-  const parsed = landingPageContentSchema.safeParse(row.content);
-  const content = parsed.success
-    ? parsed.data
-    : defaultLandingContent(row.name, (row.template as LandingTemplate) || "editorial");
+  const template = (
+    LANDING_TEMPLATES_SET.has(row.template) ? row.template : "editorial"
+  ) as LandingTemplate;
+  const merged = landingPageContentSchema.safeParse({
+    ...defaultLandingContent(row.name, template),
+    ...(typeof row.content === "object" && row.content !== null ? row.content : {}),
+  });
+  const content = merged.success
+    ? merged.data
+    : defaultLandingContent(row.name, template);
   return {
     id: row.id,
     slug: row.slug,
     name: row.name,
-    template: (LANDING_TEMPLATES_SET.has(row.template) ? row.template : "editorial") as LandingTemplate,
+    template,
     status: row.status === "published" ? "published" : "draft",
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,

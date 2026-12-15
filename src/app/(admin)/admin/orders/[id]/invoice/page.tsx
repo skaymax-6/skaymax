@@ -53,9 +53,14 @@ async function InvoiceContent({ params, searchParams }: InvoicePageProps) {
         <article className="mx-auto max-w-[384px] border-2 border-[#141414] bg-white p-4 font-sans print:max-w-none print:border">
           <div className="flex items-center justify-between border-b-2 border-[#141414] pb-2.5">
             <div>
-              <p className="font-[family-name:var(--font-head)] text-base font-black tracking-wide">
-                SKAYMAX
-              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/logo/skaymax-light.webp"
+                alt="SkayMax"
+                width={120}
+                height={34}
+                className="h-7 w-auto"
+              />
               <p className="text-[11px] font-semibold">{STORE_INFO.phoneDisplay}</p>
             </div>
             <div className="text-right">

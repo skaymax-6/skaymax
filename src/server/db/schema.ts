@@ -151,6 +151,8 @@ export const products = pgTable(
     isNewArrival: boolean("is_new_arrival").notNull().default(true),
     isFeatured: boolean("is_featured").notNull().default(false),
     showInHero: boolean("show_in_hero").notNull().default(true),
+    /** True = only on ad landings; hidden from main shop, sitemap product URLs, /products/[slug]. */
+    isLandingOnly: boolean("is_landing_only").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -159,6 +161,7 @@ export const products = pgTable(
     index("products_active_category_idx")
       .on(table.categoryId)
       .where(sql`${table.isActive} = true`),
+    index("products_landing_only_idx").on(table.isLandingOnly),
   ]
 );
 

@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { PRODUCT_SIZES, type ProductSize } from "@/lib/config/business";
 import { categories, db, productImages, products, variants } from "@/server/db";
 import { getRedis, REDIS_KEYS, REDIS_TTL_SECONDS } from "@/server/redis";
@@ -265,7 +265,7 @@ async function loadHydratedCatalogListUncached(): Promise<HydratedCatalogEntry[]
     })
     .from(products)
     .innerJoin(categories, eq(products.categoryId, categories.id))
-    .where(eq(products.isActive, true))
+    .where(and(eq(products.isActive, true), eq(products.isLandingOnly, false)))
     .orderBy(asc(products.createdAt));
 
   if (rows.length === 0) {
@@ -407,13 +407,14 @@ export async function getProductBySlug(
       isFeatured: products.isFeatured,
       showInHero: products.showInHero,
       isActive: products.isActive,
+      isLandingOnly: products.isLandingOnly,
     })
     .from(products)
     .innerJoin(categories, eq(products.categoryId, categories.id))
     .where(eq(products.slug, slug))
     .limit(1);
 
-  if (!row || !row.isActive) {
+  if (!row || !row.isActive || row.isLandingOnly) {
     return null;
   }
 
@@ -493,16 +494,105 @@ export async function getProductBySlug(
   return { product, related };
 }
 
-export async function getProductsByIds(ids: string[]): Promise<CatalogProductDto[]> {
+export async function getProductsByIds(
+  ids: string[],
+  opts?: { includeLandingOnly?: boolean }
+): Promise<CatalogProductDto[]> {
   if (ids.length === 0) return [];
   const unique = Array.from(new Set(ids));
-  const catalog = await loadHydratedCatalogList();
-  const byId = new Map(catalog.map((p) => [p.id, p]));
-  return unique
-    .map((id) => byId.get(id))
-    .filter((p): p is HydratedCatalogEntry => Boolean(p))
-    .map(({ searchKeywords: _kw, ...dto }) => {
-      void _kw;
-      return dto;
+  const includeLandingOnly = opts?.includeLandingOnly === true;
+
+  const rows = await db
+    .select({
+      id: products.id,
+      referenceKey: products.referenceKey,
+      slug: products.slug,
+      categorySlug: categories.slug,
+      categoryNameBn: categories.nameBn,
+      nameBn: products.nameBn,
+      descriptionBn: products.descriptionBn,
+      price: products.price,
+      colorTags: products.colorTags,
+      isNewArrival: products.isNewArrival,
+      isFeatured: products.isFeatured,
+      showInHero: products.showInHero,
+    })
+    .from(products)
+    .innerJoin(categories, eq(products.categoryId, categories.id))
+    .where(
+      and(
+        inArray(products.id, unique),
+        eq(products.isActive, true),
+        ...(includeLandingOnly ? [] : [eq(products.isLandingOnly, false)])
+      )
+    );
+
+  if (rows.length === 0) return [];
+
+  const productIds = rows.map((r) => r.id);
+  const [imageRows, variantRows] = await Promise.all([
+    db
+      .select()
+      .from(productImages)
+      .where(inArray(productImages.productId, productIds))
+      .orderBy(asc(productImages.position)),
+    db
+      .select()
+      .from(variants)
+      .where(inArray(variants.productId, productIds))
+      .orderBy(asc(variants.size)),
+  ]);
+
+  const imagesByProduct = new Map<string, typeof imageRows>();
+  for (const img of imageRows) {
+    const arr = imagesByProduct.get(img.productId) ?? [];
+    arr.push(img);
+    imagesByProduct.set(img.productId, arr);
+  }
+
+  const variantsByProduct = new Map<string, CatalogVariantDto[]>();
+  for (const v of variantRows) {
+    const arr = variantsByProduct.get(v.productId) ?? [];
+    arr.push({
+      id: v.id,
+      size: v.size as ProductSize,
+      sku: v.sku,
+      stock: v.stock,
     });
+    variantsByProduct.set(v.productId, arr);
+  }
+
+  const byId = new Map(
+    rows.map((row) => {
+      const imgs = imagesByProduct.get(row.id) ?? [];
+      const cardImg = imgs.find((i) => i.kind === "card") ?? imgs[0];
+      const fullImg = imgs.find((i) => i.kind === "full") ?? imgs[0];
+      const galleryImages = orderedGalleryUrlsFromRows(
+        imgs.map((i) => ({ url: i.url, position: i.position }))
+      );
+      const prodVariants = sortVariants(variantsByProduct.get(row.id) ?? []);
+      const dto: CatalogProductDto = {
+        id: row.id,
+        referenceKey: row.referenceKey,
+        slug: row.slug,
+        categorySlug: row.categorySlug,
+        categoryNameBn: row.categoryNameBn,
+        nameBn: row.nameBn,
+        descriptionBn: row.descriptionBn,
+        price: row.price,
+        colorTags: row.colorTags,
+        cardImageUrl: cardImg?.url ?? "/images/products/n1-card.webp",
+        fullImageUrl: fullImg?.url ?? cardImg?.url ?? "/images/products/n1-full.webp",
+        galleryImages,
+        variants: prodVariants,
+        inStock: prodVariants.some((v) => v.stock > 0),
+        isNewArrival: row.isNewArrival,
+        isFeatured: row.isFeatured,
+        showInHero: row.showInHero,
+      };
+      return [row.id, dto] as const;
+    })
+  );
+
+  return unique.map((id) => byId.get(id)).filter((p): p is CatalogProductDto => Boolean(p));
 }
