@@ -62,7 +62,17 @@ fi
 
 echo "==> [5/5] Building Next.js production bundle"
 mkdir -p logs public/images/uploads backups
+# Stale/partial .next (e.g. missing preview-props.json) crash-loops next start
+rm -rf .next
 npm run build
+# package.json build already runs ensure-preview-props.mjs; double-check:
+if [ ! -f ".next/server/preview-props.json" ]; then
+  node scripts/ensure-preview-props.mjs
+fi
+if [ ! -f ".next/BUILD_ID" ] || [ ! -f ".next/server/preview-props.json" ]; then
+  echo "ERROR: Production build incomplete (.next/BUILD_ID or preview-props.json missing)."
+  exit 1
+fi
 
 echo "✓ SkayMax build and database preparation complete!"
 echo "  Start with PM2: pm2 start ecosystem.config.cjs --env production && pm2 save"
