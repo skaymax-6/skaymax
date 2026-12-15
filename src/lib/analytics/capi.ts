@@ -14,10 +14,12 @@ function sha256Lower(value: string): string {
 
 /**
  * Builds and dispatches a server-side Meta Conversions API Purchase event when
- * both NEXT_PUBLIC_META_PIXEL_ID and META_CAPI_ACCESS_TOKEN are configured.
+ * a Meta Pixel ID (admin settings or env) and META_CAPI_ACCESS_TOKEN are set.
  */
 export async function sendMetaCapiPurchase(input: MetaCapiPurchaseInput): Promise<boolean> {
-  const pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim();
+  const { getAnalyticsSettings } = await import("@/features/analytics/queries");
+  const analytics = await getAnalyticsSettings();
+  const pixelId = analytics.metaPixelId.trim();
   const accessToken = process.env.META_CAPI_ACCESS_TOKEN?.trim();
   if (!pixelId || !accessToken) {
     return false;

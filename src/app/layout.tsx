@@ -5,7 +5,9 @@ import {
   Montserrat,
   Noto_Sans_Bengali,
 } from "next/font/google";
+import { connection } from "next/server";
 import { AnalyticsScripts } from "@/components/analytics/AnalyticsScripts";
+import { getAnalyticsSettings } from "@/features/analytics/queries";
 import "./globals.css";
 
 const montserrat = Montserrat({
@@ -106,7 +108,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  await connection();
+  const analytics = await getAnalyticsSettings();
+
   return (
     <html
       lang="bn"
@@ -114,7 +119,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         {children}
-        <AnalyticsScripts />
+        <AnalyticsScripts config={analytics} />
       </body>
     </html>
   );

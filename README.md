@@ -41,7 +41,7 @@ Playwright (`npm run test:e2e`) needs a built app or a running `npm run dev` on 
 | SMS | `SMS_PROVIDER=custom` plus `SMS_API_URL` and `SMS_API_KEY` |
 | Phone OTP | `ENABLE_PHONE_OTP=true` when you want account login |
 | Courier | Steadfast keys in `.env`; leave empty for manual booking |
-| Analytics | `NEXT_PUBLIC_GA_MEASUREMENT_ID`, `NEXT_PUBLIC_META_PIXEL_ID`, `SENTRY_DSN` |
+| Analytics | `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`, `NEXT_PUBLIC_META_PIXEL_ID`, `SENTRY_DSN` |
 
 Prices in seed: Panjabi ৳2,450 · Emirati Thobe ৳2,950. Sizes M–XXL.
 

@@ -3,6 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { invalidateProductCache } from "@/features/catalog/queries";
 import {
+  getStoredAnalyticsSettings,
+  updateAnalyticsSettings,
+} from "@/features/analytics/queries";
+import { analyticsSettingsSchema } from "@/features/analytics/schema";
+import {
   getLiveDeliveryFeeConfig,
   getStorefrontCms,
   updateStorefrontCms,
@@ -30,6 +35,10 @@ const settingsActionSchema = z.discriminatedUnion("action", [
     deliveryFeeOutside: z.coerce.number().int().min(0).max(5000),
     deliveryEtaDhakaBn: z.string().trim().min(1).max(60).optional(),
     deliveryEtaOutsideBn: z.string().trim().min(1).max(60).optional(),
+  }),
+  z.object({
+    action: z.literal("update_analytics"),
+    ...analyticsSettingsSchema.shape,
   }),
   z.object({
     action: z.literal("update_team_role"),
@@ -76,9 +85,10 @@ export async function GET() {
       redisHealthy = false;
     }
 
-    const [deliveryFees, cms] = await Promise.all([
+    const [deliveryFees, cms, analytics] = await Promise.all([
       getLiveDeliveryFeeConfig(),
       getStorefrontCms(),
+      getStoredAnalyticsSettings(),
     ]);
 
     const res = NextResponse.json({
@@ -100,6 +110,7 @@ export async function GET() {
         outside: deliveryFees.outside,
         isConfigured: deliveryFees.isConfigured,
       },
+      analytics,
       system: {
         dbConnected: true,
         redisHealthy,
@@ -211,6 +222,23 @@ export async function POST(request: NextRequest) {
             isConfigured: true,
           },
           message: `Delivery charges updated: Dhaka ৳${updatedCms.deliveryFeeDhaka}, Outside Dhaka ৳${updatedCms.deliveryFeeOutside}.`,
+        })
+      );
+    }
+
+    if (parsed.data.action === "update_analytics") {
+      const analytics = await updateAnalyticsSettings({
+        gtmId: parsed.data.gtmId,
+        gaMeasurementId: parsed.data.gaMeasurementId,
+        metaPixelId: parsed.data.metaPixelId,
+        tiktokPixelId: parsed.data.tiktokPixelId,
+      });
+
+      return applyNoStoreSecurityHeaders(
+        NextResponse.json({
+          ok: true,
+          analytics,
+          message: "Analytics / pixel settings saved. Storefront will use the new IDs on the next page load.",
         })
       );
     }

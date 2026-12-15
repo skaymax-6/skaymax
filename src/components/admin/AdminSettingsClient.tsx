@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   CloudUpload,
   Database,
+  LineChart,
   RefreshCw,
+  Save,
   Shield,
   Store,
   Truck,
@@ -23,6 +25,13 @@ interface TeamMember {
   role: string;
   twoFactorEnabled: boolean;
   createdAt: string;
+}
+
+interface AnalyticsPayload {
+  gtmId: string;
+  gaMeasurementId: string;
+  metaPixelId: string;
+  tiktokPixelId: string;
 }
 
 interface SettingsPayload {
@@ -44,6 +53,7 @@ interface SettingsPayload {
     outside: number | null;
     isConfigured: boolean;
   };
+  analytics?: AnalyticsPayload;
   system: {
     dbConnected: boolean;
     redisHealthy: boolean;
@@ -75,6 +85,17 @@ export function AdminSettingsClient({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [gtmId, setGtmId] = useState("");
+  const [gaMeasurementId, setGaMeasurementId] = useState("");
+  const [metaPixelId, setMetaPixelId] = useState("");
+  const [tiktokPixelId, setTiktokPixelId] = useState("");
+
+  const applyAnalyticsForm = useCallback((analytics?: AnalyticsPayload) => {
+    setGtmId(analytics?.gtmId ?? "");
+    setGaMeasurementId(analytics?.gaMeasurementId ?? "");
+    setMetaPixelId(analytics?.metaPixelId ?? "");
+    setTiktokPixelId(analytics?.tiktokPixelId ?? "");
+  }, []);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -85,12 +106,13 @@ export function AdminSettingsClient({
         return;
       }
       setData(json);
+      applyAnalyticsForm(json.analytics);
     } catch {
       setErr("Network error while loading settings.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyAnalyticsForm]);
 
   useEffect(() => {
     let active = true;
@@ -103,6 +125,7 @@ export function AdminSettingsClient({
           return;
         }
         setData(json);
+        applyAnalyticsForm(json.analytics);
       })
       .catch(() => {
         if (active) setErr("Network error while loading settings.");
@@ -113,7 +136,7 @@ export function AdminSettingsClient({
     return () => {
       active = false;
     };
-  }, []);
+  }, [applyAnalyticsForm]);
 
   async function handleClearCache() {
     setBusyAction("clear_cache");
@@ -185,6 +208,45 @@ export function AdminSettingsClient({
     }
   }
 
+  async function handleSaveAnalytics(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isAdmin || busyAction === "update_analytics") return;
+    setBusyAction("update_analytics");
+    setMsg(null);
+    setErr(null);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_analytics",
+          gtmId: gtmId.trim(),
+          gaMeasurementId: gaMeasurementId.trim(),
+          metaPixelId: metaPixelId.trim(),
+          tiktokPixelId: tiktokPixelId.trim(),
+        }),
+      });
+      const json = (await res.json()) as {
+        message?: string;
+        error?: string;
+        analytics?: AnalyticsPayload;
+      };
+      if (!res.ok) {
+        setErr(json.error ?? "Failed to save analytics settings.");
+        return;
+      }
+      setMsg(json.message ?? "Analytics settings saved.");
+      if (json.analytics) {
+        applyAnalyticsForm(json.analytics);
+        setData((prev) => (prev ? { ...prev, analytics: json.analytics } : prev));
+      }
+    } catch {
+      setErr("Network error while saving analytics settings.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -195,7 +257,7 @@ export function AdminSettingsClient({
           Site Settings, Cache &amp; Security
         </h1>
         <p className="text-sm text-[#5b534e]">
-          Manage delivery configuration, Redis cache flushing, system health, RBAC team roles, and admin 2FA.
+          Manage delivery, GTM / Meta / TikTok pixels, Redis cache, system health, team roles, and admin 2FA.
         </p>
       </div>
 
@@ -216,6 +278,110 @@ export function AdminSettingsClient({
         <div className="h-52 animate-pulse rounded-xl bg-white" />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Analytics / Pixels */}
+          <section className="rounded-2xl border border-[#dcd4ca] bg-white p-6 lg:col-span-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#ece6de] pb-3">
+              <div className="flex items-center gap-2.5">
+                <LineChart className="h-5 w-5 text-[var(--orange)]" />
+                <div>
+                  <h2 className="font-[family-name:var(--font-head)] text-lg font-bold">
+                    Analytics &amp; Pixel Codes
+                  </h2>
+                  <p className="text-xs text-[#5b534e]">
+                    Google Tag Manager, GA4, Meta Pixel, and TikTok Pixel — edit anytime without redeploying.
+                    Empty fields fall back to `.env` if set.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveAnalytics} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-semibold text-[#5b534e]">
+                  Google Tag Manager ID
+                </span>
+                <input
+                  type="text"
+                  value={gtmId}
+                  onChange={(e) => setGtmId(e.target.value)}
+                  placeholder="GTM-NS7ZWW55"
+                  disabled={!isAdmin}
+                  className="w-full rounded-xl border border-[#dcd4ca] bg-[#faf7f3] px-3 py-2.5 font-mono text-sm outline-none focus:border-[var(--orange)] disabled:opacity-60"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-semibold text-[#5b534e]">
+                  Google Analytics 4 ID
+                </span>
+                <input
+                  type="text"
+                  value={gaMeasurementId}
+                  onChange={(e) => setGaMeasurementId(e.target.value)}
+                  placeholder="G-XXXXXXXXXX"
+                  disabled={!isAdmin}
+                  className="w-full rounded-xl border border-[#dcd4ca] bg-[#faf7f3] px-3 py-2.5 font-mono text-sm outline-none focus:border-[var(--orange)] disabled:opacity-60"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-semibold text-[#5b534e]">
+                  Meta (Facebook) Pixel ID
+                </span>
+                <input
+                  type="text"
+                  value={metaPixelId}
+                  onChange={(e) => setMetaPixelId(e.target.value)}
+                  placeholder="123456789012345"
+                  disabled={!isAdmin}
+                  className="w-full rounded-xl border border-[#dcd4ca] bg-[#faf7f3] px-3 py-2.5 font-mono text-sm outline-none focus:border-[var(--orange)] disabled:opacity-60"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-semibold text-[#5b534e]">
+                  TikTok Pixel ID
+                </span>
+                <input
+                  type="text"
+                  value={tiktokPixelId}
+                  onChange={(e) => setTiktokPixelId(e.target.value)}
+                  placeholder="CXXXXXXXXXXXXXXXXX"
+                  disabled={!isAdmin}
+                  className="w-full rounded-xl border border-[#dcd4ca] bg-[#faf7f3] px-3 py-2.5 font-mono text-sm outline-none focus:border-[var(--orange)] disabled:opacity-60"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+
+              {isAdmin ? (
+                <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#ece6de] pt-4">
+                  <p className="text-xs text-[#5b534e]">
+                    Meta CAPI access token stays in `.env` (`META_CAPI_ACCESS_TOKEN`) for security.
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={busyAction === "update_analytics"}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl border-b-4 border-[var(--orange)] bg-[#161412] px-5 py-2.5 font-[family-name:var(--font-head)] text-xs font-bold text-white transition-colors hover:bg-[var(--red)] disabled:opacity-60"
+                  >
+                    <Save className="h-4 w-4 text-[var(--orange)]" />
+                    {busyAction === "update_analytics" ? "Saving..." : "Save Pixel Settings"}
+                  </button>
+                </div>
+              ) : (
+                <p className="sm:col-span-2 text-xs text-[#9c4c00]">
+                  Only admins can edit pixel / analytics IDs.
+                </p>
+              )}
+            </form>
+          </section>
+
           {/* Store Configuration Card */}
           <section className="rounded-2xl border border-[#dcd4ca] bg-white p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#ece6de] pb-3">
