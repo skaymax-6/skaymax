@@ -1,16 +1,17 @@
 import { and, eq } from "drizzle-orm";
+import { connection } from "next/server";
 import { getSiteUrl } from "@/app/sitemap";
 import { STORE_INFO } from "@/lib/config/business";
 import { listPublishedCollectionsForSitemap } from "@/features/shop-collections/queries";
 import { db, landingPages, products } from "@/server/db";
-
-export const dynamic = "force-dynamic";
 
 /**
  * LLM / AI crawler discovery file (llms.txt convention).
  * https://llmstxt.org/
  */
 export async function GET() {
+  await connection();
+
   const base = getSiteUrl();
   const lines: string[] = [
     `# ${STORE_INFO.brandName}`,

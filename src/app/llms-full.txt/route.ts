@@ -1,12 +1,13 @@
 import { and, eq } from "drizzle-orm";
+import { connection } from "next/server";
 import { getSiteUrl } from "@/app/sitemap";
 import { STORE_INFO } from "@/lib/config/business";
 import { db, landingPages, products } from "@/server/db";
 
-export const dynamic = "force-dynamic";
-
 /** Extended LLM index — all published landings + active products. */
 export async function GET() {
+  await connection();
+
   const base = getSiteUrl();
   const lines: string[] = [
     `# ${STORE_INFO.brandName} — full index`,
