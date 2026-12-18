@@ -244,7 +244,9 @@ export function ProductDetailClient({
       }
 
       const order = data.order;
-      trackPurchase(order.orderNo, order.total);
+      if (!order.replayed) {
+        trackPurchase(order.orderNo, order.total, [selectedVariant.id]);
+      }
 
       const feeText = order.deliveryFeeConfigured
         ? formatBdtBn(order.deliveryFee)

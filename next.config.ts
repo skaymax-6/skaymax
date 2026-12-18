@@ -28,19 +28,46 @@ function buildImageRemotePatterns(): NonNullable<NextConfig["images"]>["remotePa
   return patterns;
 }
 
+/**
+ * Production CSP for SkayMax.
+ *
+ * unsafe-inline: Next.js + GTM/Meta/TikTok snippets inject inline scripts; per-request
+ * nonces are impractical with cacheComponents / Partial Prerender.
+ * unsafe-eval: required by GTM Custom JavaScript variables; do not remove unless those
+ * tags are retired.
+ *
+ * Meta Pixel:
+ * - script: connect.facebook.net
+ * - config fetch: connect.facebook.net (connect-src)
+ * - events: www.facebook.com/tr via img + fetch/beacon
+ * - large payloads: hidden form POST to www.facebook.com (form-action + frame-src)
+ * graph.facebook.com is server-side CAPI only and must not be added to browser CSP.
+ */
+const SCRIPT_HOSTS = [
+  "'self'",
+  "'unsafe-inline'",
+  "'unsafe-eval'",
+  "https://www.googletagmanager.com",
+  "https://www.google-analytics.com",
+  "https://connect.facebook.net",
+  "https://analytics.tiktok.com",
+].join(" ");
+
 const CSP_DIRECTIVES = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://analytics.tiktok.com",
+  `script-src ${SCRIPT_HOSTS}`,
+  `script-src-elem ${SCRIPT_HOSTS}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://www.googletagmanager.com https://www.google-analytics.com https://www.facebook.com https://analytics.tiktok.com https:",
+  "img-src 'self' data: blob: https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com https:",
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://www.google.com https://www.facebook.com https://analytics.tiktok.com https://business-api.tiktok.com",
-  "frame-src 'self' https://www.googletagmanager.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
-  "child-src 'self' https://www.googletagmanager.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
+  "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://region1.google-analytics.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com https://business-api.tiktok.com",
+  "frame-src 'self' https://www.googletagmanager.com https://www.facebook.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
+  "child-src 'self' https://www.googletagmanager.com https://www.facebook.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
+  "object-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://www.facebook.com",
 ].join("; ");
 
 const nextConfig: NextConfig = {

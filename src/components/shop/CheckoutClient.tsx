@@ -107,7 +107,13 @@ export function CheckoutClient({ deliveryFees }: CheckoutClientProps) {
       }
 
       setCompletedOrder(data.order);
-      trackPurchase(data.order.orderNo, data.order.total);
+      if (!data.order.replayed) {
+        trackPurchase(
+          data.order.orderNo,
+          data.order.total,
+          data.order.items.map((item) => item.variantId)
+        );
+      }
       clearCart();
       void launchOrderCelebrationConfetti();
     } catch {

@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Check, Loader2, ShoppingBag } from "lucide-react";
 import { BD_DISTRICTS, isDhakaDistrict, type ProductSize } from "@/lib/config/business";
+import { trackPurchase } from "@/lib/analytics/events";
 import { formatBdtBn } from "@/lib/money";
 import { safeUuidV4 } from "@/lib/utils";
 import type { CatalogProductDto } from "@/features/catalog/types";
@@ -101,6 +102,13 @@ export function LandingOrderForm({
         setError(data.error ?? "অর্ডার হয়নি। আবার চেষ্টা করুন।");
         idemRef.current = safeUuidV4();
         return;
+      }
+      if (!data.order.replayed) {
+        trackPurchase(
+          data.order.orderNo,
+          data.order.total,
+          data.order.items.map((item) => item.variantId)
+        );
       }
       setDone(data.order);
     } catch {

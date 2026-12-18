@@ -50,10 +50,16 @@ describe("Phase 6: SEO sitemap/robots & analytics tracking", () => {
 
     expect(gtag).toHaveBeenCalledTimes(4);
     expect(fbq).toHaveBeenCalledTimes(4);
-    expect(fbq).toHaveBeenCalledWith("track", "Purchase", {
-      currency: "BDT",
-      value: 4900,
-    });
+    expect(fbq).toHaveBeenCalledWith(
+      "track",
+      "Purchase",
+      {
+        currency: "BDT",
+        value: 4900,
+        order_id: "101",
+      },
+      { eventID: "order-101" }
+    );
 
     delete window.gtag;
     delete window.fbq;

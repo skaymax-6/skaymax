@@ -384,6 +384,9 @@ export async function createOrderAtomic(
               phone: summary.phone,
               total: summary.total,
             },
+            opts: {
+              jobId: `meta-capi-purchase-${summary.orderNo}`,
+            },
           },
         ]),
         new Promise<void>((resolve) => {
