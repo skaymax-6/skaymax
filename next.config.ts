@@ -41,6 +41,11 @@ function buildImageRemotePatterns(): NonNullable<NextConfig["images"]>["remotePa
  * - config fetch: connect.facebook.net (connect-src)
  * - events: www.facebook.com/tr via img + fetch/beacon
  * - large payloads: hidden form POST to www.facebook.com (form-action + frame-src)
+ * - Conversions API Gateway / openbridge: pixel POSTs a server-copy of each event to
+ *   a per-pixel Cloud Run host (*.a.run.app) with fallback on *.conversionsapigateway.com
+ *   (and AWS *.on.aws on some pixels). These are connect-src only.
+ * - GTM Meta CAPI tag loads param builder from jsDelivr, with unpkg fallback.
+ *   Script paths are limited to that package; the whole CDNs are not opened.
  * graph.facebook.com is server-side CAPI only and must not be added to browser CSP.
  */
 const SCRIPT_HOSTS = [
@@ -51,6 +56,8 @@ const SCRIPT_HOSTS = [
   "https://www.google-analytics.com",
   "https://connect.facebook.net",
   "https://analytics.tiktok.com",
+  "https://cdn.jsdelivr.net/npm/meta-capi-param-builder-clientjs/",
+  "https://unpkg.com/meta-capi-param-builder-clientjs/",
 ].join(" ");
 
 const CSP_DIRECTIVES = [
@@ -61,7 +68,7 @@ const CSP_DIRECTIVES = [
   "img-src 'self' data: blob: https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com https:",
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://region1.google-analytics.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com https://business-api.tiktok.com",
+  "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://region1.google-analytics.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://*.a.run.app https://*.conversionsapigateway.com https://conversionsapigateway.com https://*.on.aws https://analytics.tiktok.com https://business-api.tiktok.com",
   "frame-src 'self' https://www.googletagmanager.com https://www.facebook.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
   "child-src 'self' https://www.googletagmanager.com https://www.facebook.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
   "object-src 'none'",
